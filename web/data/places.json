@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "sample": true,
+  "nodes": [
+    {
+      "id": 1,
+      "name": "시연 도서관 동문",
+      "category": "building",
+      "lat": 36.5659,
+      "lng": 128.725,
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-12-09",
+      "sourceNote": "가상 장소의 확인 메모입니다.",
+      "attributes": {
+        "wheelchair": true,
+        "braille": true,
+        "toilet": false
+      }
+    },
+    {
+      "id": 2,
+      "name": "시연 문화관 진입로",
+      "category": "ramp",
+      "lat": 36.5655,
+      "lng": 128.7284,
+      "verificationStatus": "needs_update",
+      "verifiedAt": "2026-11-20",
+      "attributes": {
+        "wheelchair": true
+      }
+    },
+    {
+      "id": 3,
+      "name": "시연 버스 정류장",
+      "category": "transport",
+      "lat": 36.5639,
+      "lng": 128.7275,
+      "verificationStatus": "not_reviewed"
+    },
+    {
+      "id": 4,
+      "name": "시연 공용 화장실",
+      "category": "toilet",
+      "lat": 36.5671,
+      "lng": 128.7267,
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-12-09",
+      "attributes": {
+        "toilet": true,
+        "wheelchair": true
+      }
+    }
+  ],
+  "polygons": [
+    {
+      "id": 1,
+      "name": "시연 보행로 공사",
+      "paths": [
+        [
+          128.726,
+          36.5646
+        ],
+        [
+          128.727,
+          36.5648
+        ],
+        [
+          128.727,
+          36.566
+        ],
+        [
+          128.726,
+          36.566
+        ]
+      ]
+    }
+  ]
+}
