@@ -107,8 +107,27 @@ document.addEventListener("DOMContentLoaded", () => {
   L.control.scale({ imperial: false, maxWidth: 100 }).addTo(map);
   map.zoomControl.getContainer().querySelector(".leaflet-control-zoom-in").setAttribute("aria-label", "지도 확대");
   map.zoomControl.getContainer().querySelector(".leaflet-control-zoom-out").setAttribute("aria-label", "지도 축소");
-  const resizeMap = () => map.invalidateSize({ pan: false, debounceMoveend: true });
-  new ResizeObserver(resizeMap).observe(map.getContainer());
+  const mapElement = map.getContainer();
+  const searchPanel = $("search-panel");
+  const mapActions = $("map-actions");
+  const mapLegend = $("map-key");
+
+  function syncOverlayPosition() {
+    const mapBounds = mapElement.getBoundingClientRect();
+    const styles = document.body.style;
+    const searchBottom = searchPanel.getBoundingClientRect().bottom;
+    styles.setProperty("--map-search-bottom", Math.round(searchBottom) + "px");
+    const actionsBottom = mapActions.getBoundingClientRect().bottom;
+    const panelTop = els.sidebar.getBoundingClientRect().top;
+    const mobileOffset = mobile.matches ? Math.max(0, mapBounds.bottom - panelTop + 6) : 0;
+    styles.setProperty("--map-bottom", mobileOffset + "px");
+    styles.setProperty("--zoom-top", Math.round(actionsBottom - mapBounds.top + 8) + "px");
+  }
+
+  const overlayObserver = new ResizeObserver(syncOverlayPosition);
+  for (const element of [mapElement, searchPanel, mapActions, els.sidebar]) {
+    overlayObserver.observe(element);
+  }
   state.markerLayer.addTo(map);
   state.polygonLayer.addTo(map);
   const text = (value) => {
@@ -166,9 +185,26 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     setSheetSize("open");
   };
-  function fitVisible(bounds) {
-    resizeMap();
-    map.fitBounds(bounds, { padding: [36, 36], maxZoom: 18, animate: !reducedMotion.matches });
+  function viewPadding() {
+    const frame = mapElement.getBoundingClientRect();
+    const panel = els.sidebar.getBoundingClientRect();
+    const actions = mapActions.getBoundingClientRect();
+    const narrow = mobile.matches;
+    const left = narrow ? 20 : panel.right - frame.left + 22;
+    const top = actions.bottom - frame.top + 16;
+    const right = narrow ? 88 : 72;
+    const bottom = narrow ? frame.bottom - panel.top + 26 : frame.bottom - mapLegend.getBoundingClientRect().top + 14;
+    // Keep the fitting rectangle usable when the viewport is short or enlarged.
+    const scaleX = Math.min(1, Math.max(0, frame.width - 56) / (left + right));
+    const scaleY = Math.min(1, Math.max(0, frame.height - 56) / (top + bottom));
+    return {
+      paddingTopLeft: [left * scaleX, top * scaleY],
+      paddingBottomRight: [right * scaleX, bottom * scaleY],
+    };
+  }
+
+  function fitVisible(bounds, animate = !reducedMotion.matches) {
+    map.fitBounds(bounds, { ...viewPadding(), maxZoom: 18, animate });
   }
   function clearRoute() {
     state.routeRequest++;
@@ -237,8 +273,8 @@ document.addEventListener("DOMContentLoaded", () => {
     $("selection-close").onclick = () => closeSelection(true);
     $("selection-view").onclick = () => {
       if (mobile.matches) setSheetSize("closed");
-      fitVisible(L.latLngBounds([[place.lat, place.lng]]));
-      state.markers.get(place.id)?.getElement()?.focus();
+      fitVisible(L.latLngBounds([[place.lat, place.lng]]), false);
+      state.markers.get(place.id)?.getElement()?.focus({ preventScroll: true });
     };
     $("selection-edit").onclick = () => openNode(place);
     $("selection-start").onclick = () => setEndpoint("start", place);
@@ -252,7 +288,8 @@ document.addEventListener("DOMContentLoaded", () => {
     renderSelection(place);
     syncSelection();
     fitVisible(L.latLngBounds([[place.lat, place.lng]]));
-    $("selection-title").focus();
+    $("tab-list").scrollTop = 0;
+    $("selection-title").focus({ preventScroll: true });
   }
 
   function closeSelection(restore = false) {
@@ -294,7 +331,8 @@ document.addEventListener("DOMContentLoaded", () => {
     state.markers.clear();
     for (const node of visiblePlaces()) {
       const marker = L.marker([node.lat, node.lng], {
-        icon: markerIcon(node), title: node.name, alt: node.name, bubblingMouseEvents: true,
+        icon: markerIcon(node), title: node.name, alt: node.name,
+        bubblingMouseEvents: true, autoPanOnFocus: false,
       });
       marker.on("click", (event) => {
         if (state.drawing) return;
@@ -307,6 +345,12 @@ document.addEventListener("DOMContentLoaded", () => {
       if (pin) {
         pin.dataset.placeId = String(node.id);
         pin.setAttribute("aria-label", node.name + " · " + labelForStatus(node.verificationStatus) + " · 상세 보기");
+        pin.addEventListener("focus", () => {
+          if (pin.matches(":focus-visible")) map.panInside(marker.getLatLng(), {
+            ...viewPadding(),
+            animate: !reducedMotion.matches,
+          });
+        });
       }
     }
     syncSelection();
@@ -378,6 +422,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const status = $("data-status");
     if (status.textContent !== message) status.textContent = message;
     status.hidden = !message;
+    const summary = $("sheet-summary");
+    summary.textContent = state.dataLoaded ? count.toLocaleString("ko-KR") + "곳"
+      : state.dataError || state.revisionUnavailable ? "조회 오류" : "불러오는 중";
     $("btn-retry-data").hidden = !state.dataError && !state.revisionUnavailable;
   }
 
@@ -614,6 +661,7 @@ document.addEventListener("DOMContentLoaded", () => {
     activate("tab-list");
     renderMap();
     renderList();
+    $("tab-list").scrollTop = 0;
     const bounds = state.markerLayer.getBounds();
     if (bounds.isValid()) fitVisible(bounds);
   }
@@ -922,9 +970,11 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     L.DomEvent.disableClickPropagation(content);
     if (mobile.matches && !openForm) setSheetSize("closed");
+    const { paddingTopLeft, paddingBottomRight } = viewPadding();
     state.preview.bindPopup(content, {
-      minWidth:230,
-      autoPanPadding: [20, 24],
+      minWidth: 230,
+      autoPanPaddingTopLeft: paddingTopLeft,
+      autoPanPaddingBottomRight: paddingBottomRight,
     });
     if (openForm) openNode();
     else state.preview.openPopup();
@@ -1060,13 +1110,21 @@ document.addEventListener("DOMContentLoaded", () => {
     els.sidebar.dataset.size = size;
     const open = size === "open";
     els.btn_sheet_toggle.setAttribute("aria-expanded", String(open));
-    els.btn_sheet_toggle.textContent = open ? "패널 접기" : "패널 펼치기";
-    resizeMap();
+    $("sheet-toggle-label").textContent = open ? "접기" : "목록 열기";
+    $("sheet-summary").hidden = open;
+    syncOverlayPosition();
   }
 
   els.btn_sheet_toggle.onclick = () => {
-    setSheetSize(els.sidebar.dataset.size === "open" ? "closed" : "open");
+    const opening = els.sidebar.dataset.size !== "open";
+    setSheetSize(opening ? "open" : "closed");
+    if (!mobile.matches || !opening || $("tab-list").hidden) return;
+    const selected = state.markers.get(state.selectedId);
+    const bounds = selected ? L.latLngBounds([selected.getLatLng()]) : state.markerLayer.getBounds();
+    if (bounds.isValid()) fitVisible(bounds);
   };
+  setSheetSize(mobile.matches ? "closed" : "open");
+  renderDataStatus();
   renderLegend();
   loadData().finally(() => dataSource.watchChanges({
     refresh: loadData,
