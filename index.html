@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light" />
-    <title>배리어 프리 맵 v4.3 미리보기</title>
+    <title>배리어 프리 맵 v4.4 미리보기</title>
     <link rel="icon" href="./assets/icons/pin.svg" />
     <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" />
     <link rel="stylesheet" href="tokens.css" />
@@ -38,14 +38,20 @@
                 <option value="other">기타</option>
               </select>
             </div>
-            <div class="header-tools glass" role="group" aria-label="지도 설정">
-              <button id="btn-info-open" class="button button-quiet" type="button" aria-haspopup="dialog">안내</button>
-              <button id="btn-contrast" class="button button-quiet" type="button" aria-pressed="false">고대비</button>
+            <div class="tool-dock">
+              <div class="header-tools glass" role="group" aria-label="지도 설정">
+                <button id="btn-info-open" class="button button-quiet" type="button" aria-haspopup="dialog">안내</button>
+                <button id="btn-contrast" class="button button-quiet" type="button" aria-pressed="false">고대비</button>
+              </div>
+              <span id="folded-slot" aria-hidden="true"></span>
             </div>
           </div>
           <a class="console-link" href="/control" data-operator-only>운영 콘솔</a>
         </header>
 
+        <button id="btn-sheet-toggle" class="sheet-handle" type="button" aria-controls="sidebar" aria-expanded="true">
+          <span id="sheet-toggle-label">접기</span><i aria-hidden="true"></i>
+        </button>
         <section id="sidebar" class="sheet floating-surface" aria-label="장소와 지도 정보" data-size="open">
           <div class="sheet-heading">
             <nav class="tabs" aria-label="지도 메뉴">
@@ -54,9 +60,7 @@
               <button class="tab" data-tab="tab-zone" type="button">위험 구역</button>
               <button class="tab" data-tab="tab-data" type="button">데이터</button>
             </nav>
-            <button id="btn-sheet-toggle" class="sheet-handle" type="button" aria-controls="panel-body" aria-expanded="true">
-              <span id="sheet-toggle-label">접기</span><i aria-hidden="true"></i>
-            </button>
+            <span id="open-slot" aria-hidden="true"></span>
           </div>
           <div id="panel-body" class="panel-body">
             <section id="tab-list" tabindex="0" class="tab-content active">
