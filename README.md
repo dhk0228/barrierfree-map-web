@@ -1,4 +1,8 @@
-# BFM 4.2 · 컴에듀웹프로젝트
+# BFM 4.3 로컬 미리보기 · 컴에듀웹프로젝트
+
+공개 4.2와 분리된 우회 탐색 초안입니다. **경로** 탭에서 위험 구역 우회 또는 계단 우회 예시를 선택하세요. 등록 장소 20곳 중 햇살 문화관, 은하 화장실, 여울 쉼터 3곳만 가상 보행망에 연결되어 있습니다. 시연용이며 실제 길안내에 사용할 수 없습니다.
+
+[보행 구간 데이터와 탐색 규칙](data/WALKING.md) · 로컬 검사 명령은 `node scripts/test-walk.cjs`입니다. 아래 공개 링크와 Drive 자동 반영 설명은 기존 4.2 운영 환경에 해당합니다.
 
 [거제 수월동 시연 지도 열기](https://dhk0228.github.io/barrierfree-map-web/) · [배포 기록](https://github.com/dhk0228/barrierfree-map-web/actions/workflows/pages.yml)
 

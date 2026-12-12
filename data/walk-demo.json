@@ -1,0 +1,39 @@
+{
+  "sample": true,
+  "places": {"6": "a", "11": "c", "16": "b"},
+  "vertices": {
+    "a": [34.8911, 128.6386],
+    "b": [34.88974, 128.64006],
+    "c": [34.89033, 128.63924],
+    "d": [34.89079, 128.63829],
+    "e": [34.88983, 128.63829],
+    "f": [34.88975, 128.63899],
+    "g": [34.89135, 128.6396],
+    "h": [34.89069, 128.63955],
+    "j": [34.89022, 128.64062],
+    "k": [34.88966, 128.64058],
+    "l": [34.8899, 128.63941],
+    "m": [34.89027, 128.64009],
+    "n": [34.89058, 128.64098],
+    "o": [34.88948, 128.64094]
+  },
+  "edges": [
+    {"id":1,"from":"a","to":"d","direction":"both","meters":45,"obstacle":"none","checked":true,"updated":"2026-12-12"},
+    {"id":2,"from":"d","to":"e","direction":"both","meters":107,"obstacle":"none","checked":true,"updated":"2026-12-12"},
+    {"id":3,"from":"e","to":"f","direction":"both","meters":64,"obstacle":"none","checked":true,"updated":"2026-12-12"},
+    {"id":4,"from":"f","to":"b","direction":"both","meters":98,"obstacle":"none","checked":true,"updated":"2026-12-12"},
+    {"id":5,"from":"a","to":"g","direction":"both","meters":95,"obstacle":"none","checked":true,"updated":"2026-12-12"},
+    {"id":6,"from":"g","to":"h","direction":"both","meters":74,"obstacle":"slope","checked":true,"updated":"2026-12-12"},
+    {"id":7,"from":"h","to":"c","direction":"both","meters":49,"obstacle":"none","checked":true,"updated":"2026-12-12"},
+    {"id":8,"from":"c","to":"j","direction":"both","meters":126,"obstacle":"none","checked":true,"updated":"2026-12-12"},
+    {"id":9,"from":"j","to":"k","direction":"both","meters":62,"obstacle":"none","checked":true,"updated":"2026-12-12"},
+    {"id":10,"from":"k","to":"b","direction":"both","meters":48,"obstacle":"none","checked":true,"updated":"2026-12-12"},
+    {"id":11,"from":"c","to":"l","direction":"both","meters":50,"obstacle":"stairs","checked":true,"updated":"2026-12-12"},
+    {"id":12,"from":"l","to":"b","direction":"both","meters":62,"obstacle":"none","checked":true,"updated":"2026-12-12"},
+    {"id":13,"from":"c","to":"m","direction":"both","meters":78,"obstacle":"unknown","checked":false,"updated":"2026-12-12"},
+    {"id":14,"from":"m","to":"b","direction":"both","meters":59,"obstacle":"curb","checked":true,"updated":"2026-12-12"},
+    {"id":15,"from":"h","to":"n","direction":"both","meters":131,"obstacle":"none","checked":true,"updated":"2026-12-12"},
+    {"id":16,"from":"n","to":"o","direction":"both","meters":122,"obstacle":"none","checked":true,"updated":"2026-12-12"},
+    {"id":17,"from":"o","to":"b","direction":"both","meters":85,"obstacle":"none","checked":true,"updated":"2026-12-12"}
+  ]
+}

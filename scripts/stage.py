@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "_site"
 FILES = """
 index.html barrier_free_map.html web/index.html web/barrier_free_map.html
-app.js registration.js bfm-api.js data-source.js style.css tokens.css
+app.js walk-engine.js walking.js data/walk-demo.json registration.js bfm-api.js data-source.js style.css tokens.css
 vendor/leaflet/LICENSE vendor/leaflet/leaflet.js vendor/leaflet/leaflet.css
 """.split()
 FILES += ["assets/icons/" + name + ".svg" for name in

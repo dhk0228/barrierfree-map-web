@@ -181,7 +181,9 @@ document.addEventListener("DOMContentLoaded", () => {
     els.map_status.textContent = message;
     els.map_status.hidden = !message;
   };
+  const walking = dataSource.isSites ? null : BFMGuide.create({ map, fitVisible, getData: () => state });
   const activate = (id) => {
+    if (id !== "tab-route") walking?.hideComparison();
     closeMenus();
     document.querySelectorAll('.tab').forEach(tab => {
       const active = tab.dataset.tab === id;
@@ -231,6 +233,11 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function setEndpoint(kind, place) {
     if (!place) return;
+    if (walking) {
+      activate("tab-route");
+      walking.choose(kind, place);
+      return;
+    }
     clearRoute();
     state.endpoints[kind] = place;
     els[`input_${kind}`].value = state.endpoints[kind].name;
@@ -278,7 +285,7 @@ document.addEventListener("DOMContentLoaded", () => {
       '<dl class="field-record"><div><dt>확인일</dt><dd>' + text(formatDate(place.verifiedAt) || "미확인") + '</dd></div>',
       '<div><dt>확인 메모</dt><dd>' + text(place.sourceNote?.trim() || "정보 없음") + '</dd></div></dl>',
       '<div class="button-row"><button class="button button-secondary" type="button" id="selection-view">지도에서 보기</button><button class="button button-secondary" type="button" id="selection-edit" data-operator-only>장소 수정</button></div>',
-      '<div class="button-row" data-operator-only><button class="button button-secondary" type="button" id="selection-start">출발지로 설정</button><button class="button button-secondary" type="button" id="selection-end">도착지로 설정</button></div>',
+      '<div class="button-row"><button class="button button-secondary" type="button" id="selection-start">출발지로 설정</button><button class="button button-secondary" type="button" id="selection-end">도착지로 설정</button></div>',
     ].join("");
     $("selection-close").onclick = () => closeSelection(true);
     $("selection-view").onclick = () => {
@@ -706,6 +713,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
   async function findRoute() {
+    if (!dataSource.isSites) return;
     const {start,end} = state.endpoints;
     if (!start || !end) return toast('출발지와 도착지를 선택해주세요.',true);
     const request = ++state.routeRequest;
@@ -831,6 +839,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const oldSelected = state.nodes.find(node => node.id === state.selectedId);
         state.nodes = nodes;
         state.polygons = polygons;
+        state.sample = sample;
+        walking?.refresh();
         const selected = visiblePlaces().find(node => node.id === state.selectedId);
         if (oldSelected && !selected) closeSelection();
         else if (selected && JSON.stringify(selected) !== JSON.stringify(oldSelected)) {
@@ -1081,7 +1091,7 @@ document.addEventListener("DOMContentLoaded", () => {
   autocomplete(els.input_end, els.autocomplete_list_end);
   els.btn_swap_route.onclick=()=>{clearRoute();[state.endpoints.start,state.endpoints.end]=[state.endpoints.end,state.endpoints.start];[els.input_start.value,els.input_end.value]=[els.input_end.value,els.input_start.value];updateRouteState();};
   els.search_wheelchair_mode.onchange=()=>{clearRoute();updateRouteState();};
-  els.btn_search.onclick=findRoute;
+  if (dataSource.isSites) els.btn_search.onclick=findRoute;
   els.btn_clear_path.onclick=()=>{clearRoute();state.endpoints={start:null,end:null};els.input_start.value='';els.input_end.value='';updateRouteState();};
   els.btn_my_location.onclick = () =>
     navigator.geolocation?.getCurrentPosition(
