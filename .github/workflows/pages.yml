@@ -3,12 +3,9 @@ name: Publish BFM Pages
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: '17 * * * *'
   workflow_dispatch:
-    inputs:
-      refresh_from_drive:
-        description: Drive 시연 데이터로 갱신
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -21,6 +18,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -30,8 +28,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/configure-pages@v5
-      - name: Validate and copy Google Drive snapshot
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.refresh_from_drive }}
+      - name: Download public Drive demo
         env:
           DOWNLOAD_URL: ${{ vars.BFM_DRIVE_DOWNLOAD_URL }}
         run: |
@@ -42,15 +39,21 @@ jobs:
           curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
             --retry 2 --max-time 25 --max-filesize 262144 \
             "$DOWNLOAD_URL" -o "$RUNNER_TEMP/bfm-drive.json"
-      - name: Stage public assets and validate selected sample
-        env:
-          FROM_DRIVE: ${{ github.event_name == 'workflow_dispatch' && inputs.refresh_from_drive }}
+      - name: Validate Drive sample and stage public files
+        run: python3 scripts/stage.py "$RUNNER_TEMP/bfm-drive.json"
+      - name: Skip unchanged scheduled deployments
+        id: check
+        if: github.event_name == 'schedule'
         run: |
-          snapshot=data/places.json
-          if [ "$FROM_DRIVE" = "true" ]; then snapshot="$RUNNER_TEMP/bfm-drive.json"; fi
-          python3 scripts/stage.py "$snapshot"
+          if curl --fail --silent --show-error --max-time 20 --max-filesize 524288 \
+              "https://dhk0228.github.io/barrierfree-map-web/data/places.json?run=$GITHUB_RUN_ID" \
+              -o "$RUNNER_TEMP/live.json" && cmp -s "$RUNNER_TEMP/live.json" _site/data/places.json; then
+            echo "unchanged=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/upload-pages-artifact@v4
+        if: steps.check.outputs.unchanged != 'true'
         with:
           path: _site
       - uses: actions/deploy-pages@v4
+        if: steps.check.outputs.unchanged != 'true'
         id: deployment

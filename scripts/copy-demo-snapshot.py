@@ -1,13 +1,19 @@
 """Prepare an explicitly designated demo snapshot for Pages."""
 import json
 import math
+from datetime import date
 from pathlib import Path
 import sys
 
 
-CATEGORIES = {"building", "ramp", "elevator", "transport", "toilet", "obstacle", "other"}
+CATEGORIES = {"building", "stairs", "ramp", "elevator", "transport", "toilet", "obstacle", "other"}
 STATUSES = {"verified", "needs_update", "not_reviewed"}
 ACCESSIBILITY = {"wheelchair", "braille", "toilet"}
+
+
+def check_fields(record, allowed):
+    if not isinstance(record, dict) or record.keys() - allowed:
+        raise ValueError("Unexpected demo fields.")
 
 
 def coordinate(value, bound):
@@ -19,7 +25,7 @@ def identity(record, ids):
     name = record["name"]
     if type(record_id) is not int or not 0 < record_id < 2**53 or record_id in ids:
         raise ValueError("Invalid or duplicate demo record ID.")
-    if not isinstance(name, str) or not name.strip():
+    if not isinstance(name, str) or not name.strip() or len(name) > 70:
         raise ValueError("Demo record name is missing.")
     ids.add(record_id)
     return {"id": record_id, "name": name.strip()}
@@ -28,28 +34,34 @@ def identity(record, ids):
 def places(records):
     ids = set()
     for record in records:
+        check_fields(record, {"id", "name", "category", "lat", "lng", "verificationStatus",
+                              "verifiedAt", "sourceNote", "attributes"})
         place = identity(record, ids)
         if not (coordinate(record["lat"], 90) and coordinate(record["lng"], 180)):
             raise ValueError("Invalid demo place coordinates.")
         place.update(lat=record["lat"], lng=record["lng"])
-        if record.get("category") in CATEGORIES:
-            place["category"] = record["category"]
-        if record.get("verificationStatus") in STATUSES:
-            place["verificationStatus"] = record["verificationStatus"]
-        for field in ("verifiedAt", "sourceNote"):
-            if isinstance(record.get(field), str):
-                place[field] = record[field]
-        place["attributes"] = {
-            field: value
-            for field, value in record.get("attributes", {}).items()
-            if field in ACCESSIBILITY and type(value) is bool
-        }
+        if record["category"] not in CATEGORIES or record["verificationStatus"] not in STATUSES:
+            raise ValueError("Unknown category or status.")
+        place.update(category=record["category"], verificationStatus=record["verificationStatus"])
+        if "verifiedAt" in record:
+            place["verifiedAt"] = date.fromisoformat(record["verifiedAt"]).isoformat()
+        if "sourceNote" in record:
+            note = record["sourceNote"]
+            if not isinstance(note, str) or len(note) > 300:
+                raise ValueError("Invalid public note.")
+            place["sourceNote"] = note
+        attributes = record.get("attributes", {})
+        check_fields(attributes, ACCESSIBILITY)
+        if not all(type(v) is bool for v in attributes.values()):
+            raise ValueError("Invalid accessibility flags.")
+        place["attributes"] = attributes
         yield place
 
 
 def zones(records):
     ids = set()
     for record in records:
+        check_fields(record, {"id", "name", "paths"})
         zone = identity(record, ids)
         paths = record["paths"]
         if not isinstance(paths, list) or len(paths) < 3 or not all(
@@ -64,9 +76,13 @@ def zones(records):
 
 source, destination = map(Path, sys.argv[1:])
 try:
+    if source.stat().st_size > 262144:
+        raise ValueError("Oversized snapshot.")
     snapshot = json.loads(source.read_text(encoding="utf-8-sig"))
+    check_fields(snapshot, {"schemaVersion", "sample", "nodes", "polygons"})
     if (
-        snapshot.get("schemaVersion") != 1
+        type(snapshot.get("schemaVersion")) is not int
+        or snapshot.get("schemaVersion") != 1
         or snapshot.get("sample") is not True
         or not isinstance(snapshot.get("nodes"), list)
         or not isinstance(snapshot.get("polygons"), list)
@@ -81,11 +97,11 @@ try:
     def in_demo_area(lat, lng):
         return 34.887 <= lat <= 34.895 and 128.636 <= lng <= 128.647
 
-    if len(result["nodes"]) != 20 or any(
+    if not result["nodes"] or any(
         not in_demo_area(p["lat"], p["lng"]) or not p["name"].startswith("시연 ")
         for p in result["nodes"]
     ):
-        raise ValueError("Expected 20 fictional Suwol places.")
+        raise ValueError("Expected fictional Suwol places.")
     for zone in result["polygons"]:
         if not zone["name"].startswith("가상 ") or not all(
             in_demo_area(lat, lng) for lng, lat in zone["paths"]
