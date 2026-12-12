@@ -1,0 +1,76 @@
+.header-tools { gap: 5px; }
+.header-tools .button.glass {
+  background: var(--glass);
+  border: 1px solid var(--glass-edge);
+  min-height: 44px;
+  padding-inline: 12px;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.header-tools .button.glass:hover { background: var(--soft); }
+.place-body .facility-type { border-radius: 999px; padding: 4px 8px; background: #eef3e8; color: #324528; }
+#selected-place .access-unknown { margin: 7px 0 0; font-size: 15px; }
+#selected-place .access-unknown + p { margin: 5px 0 12px; font-size: 14px; }
+#add-local { color: #234500; }
+#selected-place, #survey, .place-body { overflow-wrap: anywhere; }
+.catalog-note, #survey, #pick { color: #182313; background: white; line-height: 1.5; }
+.catalog-note { padding: 14px; border-radius: 18px; }
+.catalog-note a, .field-record a { color: #315c00; text-decoration: underline; }
+#pick, #survey {
+  box-sizing: border-box;
+  width: min(360px, calc(100vw - 24px));
+  border: 1px solid #d8e1cf;
+  border-radius: 24px;
+  padding: 18px;
+  box-shadow: 0 8px 28px #18351625;
+}
+#pick {
+  position: fixed;
+  z-index: 1800;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(42px, calc(env(safe-area-inset-bottom) + 30px));
+  text-align: center;
+  pointer-events: auto;
+}
+#pick p, #survey p { font-size: 14px; margin: 4px 0 12px; }
+#survey { margin: auto; max-height: 90dvh; overflow: auto; }
+#survey h2 { margin: 0; font-size: 20px; }
+#survey::backdrop { background: #19291b42; }
+#survey label { display: block; margin-top: 10px; font-weight: 650; }
+#survey :is(input,select,textarea) {
+  display: block; width: 100%; padding: 9px; margin-top: 3px;
+  font: inherit; font-size: 16px; border-radius: 12px;
+  background: white; color: #17230f; border: 1px solid #76856e;
+}
+#survey output { display: block; font-variant-numeric: tabular-nums; }
+#save-error { color: #902700; }
+#export-local { margin-top: 12px; }
+#map.picking { cursor: crosshair; }
+#map.picking .bfm-marker { pointer-events: none; }
+.survey-tip {
+  width: 32px; height: 42px;
+  pointer-events: none;
+  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 42'%3E%3Cpath fill='%23325905' stroke='white' stroke-width='2' d='M16 41 Q1 26 1 16 A15 15 0 1 1 31 16 Q31 26 16 41Z'/%3E%3Ccircle fill='%23ccff73' cx='16' cy='16' r='7'/%3E%3C/svg%3E");
+}
+#map > .survey-tip { position: absolute; z-index: 800; transform: translate(-50%,-100%); opacity: .82; }
+@media (max-width: 420px), (min-width:741px) and (max-width:1250px) {
+  .header-tools .button.glass { padding-inline: 7px; font-size: 13px; }
+  .search-heading, .tool-dock { gap: 5px; }
+}
+@media (max-width: 360px) {
+  .search-heading .filter-wrap svg { display: none; }
+  .search-heading .filter-wrap .filter-select { width: 85px; padding-inline: 7px 18px; }
+  .header-tools .button.glass { padding-inline: 5px; }
+  .search-heading, .tool-dock, .header-tools { gap: 3px; }
+}
+@media (max-height: 520px) {
+  #pick { bottom: 22px; padding: 6px; width: min(320px,95vw); }
+  #pick p { margin: 0; }
+  body:has(#map.picking) .search-panel, body:has(#map.picking) .sheet-handle { visibility: hidden; }
+}
+@media (prefers-contrast: more), (forced-colors: active) {
+  .field-map, .field-map:not(.high-contrast) { --glass: white; --sheet-paper: white; --muted: #222; --blur: none; }
+  .button, #pick, #survey { border: 2px solid currentColor; }
+  :focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
+}

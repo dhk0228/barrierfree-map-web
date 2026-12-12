@@ -4,11 +4,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light" />
-    <title>배리어 프리 맵 v4.4 미리보기</title>
+    <title>배리어 프리 맵 v4.5 로컬 검토판</title>
     <link rel="icon" href="./assets/icons/pin.svg" />
     <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" />
     <link rel="stylesheet" href="tokens.css" />
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="survey.css" />
   </head>
   <body class="field-map" data-source="snapshot">
     <main class="workspace">
@@ -39,9 +40,9 @@
               </select>
             </div>
             <div class="tool-dock">
-              <div class="header-tools glass" role="group" aria-label="지도 설정">
-                <button id="btn-info-open" class="button button-quiet" type="button" aria-haspopup="dialog">안내</button>
-                <button id="btn-contrast" class="button button-quiet" type="button" aria-pressed="false">고대비</button>
+              <div class="header-tools" role="group" aria-label="지도 설정">
+                <button id="btn-info-open" class="button glass" type="button" aria-haspopup="dialog">안내</button>
+                <button id="add-local" class="button glass" type="button" hidden>+ 장소 추가</button><a class="button glass" href="./" id="back-live" hidden>장소 지도</a>
               </div>
               <span id="folded-slot" aria-hidden="true"></span>
             </div>
@@ -436,6 +437,26 @@
     <script src="data-source.js"></script>
     <script src="walk-engine.js"></script>
     <script src="walking.js"></script>
+    <aside id="pick" hidden aria-label="위치 선택">
+      <strong>① 위치 선택</strong><p id="pick-help">지도를 움직여 핀 끝을 맞추세요.</p>
+      <button class="button" id="pick-cancel">취소</button>
+      <button class="button button-primary" id="pick-here">이 위치 선택</button>
+    </aside>
+    <dialog id="survey" aria-labelledby="survey-title">
+      <form id="survey-form">
+        <h2 id="survey-title">② 상세정보 입력</h2>
+        <p>이 브라우저에만 임시 저장됩니다. 개인정보는 적지 마세요.</p>
+        <output id="point"></output>
+        <button type="button" class="button" id="repick">위치 다시 선택</button>
+        <label>장소 이름<input required maxlength="60" name="titleText" autofocus></label>
+        <label>분류<select required name="category"></select></label>
+        <label>접근성 조사 상태<select name="progress" required><option>미확인</option><option>조사 중</option><option>조사 기록 있음 · 검토 전</option></select></label>
+        <label>메모 (선택)<textarea maxlength="500" rows="2" name="note"></textarea></label>
+        <p role="alert" id="save-error"></p>
+        <div class="button-row"><button type="button" id="survey-cancel" class="button">취소</button><button class="button button-primary" id="save-local" disabled>임시 저장</button></div>
+      </form>
+    </dialog>
+    <script src="survey.js"></script>
     <script src="app.js"></script>
   </body>
 </html>
