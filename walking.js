@@ -8,7 +8,7 @@ const BFMGuide = {
     const badge = byId("demo-line-label");
     const panel = byId("tab-route");
     const overlay = L.layerGroup().addTo(map);
-    let revision = 0, savedView;
+    let revision = 0, savedView, cancelFit;
     const pane = map.createPane("demoWalk");
     pane.style.zIndex = "610";
     pane.style.pointerEvents = "none";
@@ -17,6 +17,8 @@ const BFMGuide = {
     function hideComparison(keepView = false) {
       if (keepView !== true) savedView = null;
       revision++;
+      cancelFit?.();
+      cancelFit = null;
       overlay.clearLayers();
       map.getContainer().classList.remove("show-walk");
       for (const id of ["walk-distance","walk-diff","walk-pair-label","walk-reasons","walk-segments"]) {
@@ -83,7 +85,7 @@ const BFMGuide = {
             html: i ? "도착" : "출발", iconSize:[40,25]});
           L.marker(p,{icon,pane:"demoWalk",keyboard:false,interactive:false}).addTo(overlay);
         }
-        fitVisible(line.getBounds(),false);
+        cancelFit = fitVisible(line.getBounds(),false);
         status.textContent = "";
         results.hidden = false;
         results.focus({preventScroll:true});

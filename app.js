@@ -225,7 +225,24 @@ document.addEventListener("DOMContentLoaded", () => {
     };
   }
 
+  // Leaflet ignores a new zoom while the previous one is animating.
+  // Apply only the latest requested bounds once the map is ready.
+  let zooming = false, pendingFit;
+  map.on("zoomstart", () => { zooming = true; });
+  map.on("zoomend", () => {
+    zooming = false;
+    const fit = pendingFit;
+    pendingFit = null;
+    fit?.();
+  });
   function fitVisible(bounds, animate = !reducedMotion.matches) {
+    pendingFit = null;
+    if (!bounds.isValid()) return;
+    if (zooming) {
+      const fit = () => fitVisible(bounds, false);
+      pendingFit = fit;
+      return () => { if (pendingFit === fit) pendingFit = null; };
+    }
     map.fitBounds(bounds, { ...viewPadding(), maxZoom: catalog ? 19 : 18, animate });
   }
   function clearRoute() {
@@ -711,8 +728,7 @@ document.addEventListener("DOMContentLoaded", () => {
     renderMap();
     renderList();
     $("tab-list").scrollTop = 0;
-    const bounds = state.markerLayer.getBounds();
-    if (bounds.isValid()) fitVisible(bounds);
+    fitVisible(state.markerLayer.getBounds());
   }
 
   function focusResults() {
@@ -911,8 +927,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!visiblePlaces().some(node => node.id === state.selectedId)) closeSelection();
     renderMap();
     renderList();
-    const bounds = state.markerLayer.getBounds();
-    if (bounds.isValid()) fitVisible(bounds);
+    // Filtering the markers must not pan an active comparison out of view.
+    if (!mapElement.classList.contains("show-walk")) fitVisible(state.markerLayer.getBounds());
   };
   map.on("click", (event) => {
     if (polygonSubmit.pending) return;

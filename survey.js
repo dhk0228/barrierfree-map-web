@@ -112,7 +112,8 @@ window.LocalSurvey = (() => {
       setTimeout(()=>URL.revokeObjectURL(link.href),10000);
     };
 
-    let point, marker;
+    let point, marker, locked = [];
+    const directions = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]};
     const ghost = document.createElement("span");
     ghost.className = "survey-tip";
     ghost.hidden = true;
@@ -127,21 +128,31 @@ window.LocalSurvey = (() => {
         "지도를 클릭하거나 방향키로 움직여 중앙을 선택하세요.";
     }
     coarse.addEventListener("change",help);
+    function endPicking() {
+      picker.hidden = ghost.hidden = true;
+      container.classList.remove("picking");
+      container.removeAttribute("aria-describedby");
+      container.querySelector(".leaflet-marker-pane").inert = false;
+      for (const control of locked) control.disabled = false;
+      locked = [];
+    }
     function cancel() {
       if (picker.hidden && !dialog.open) return;
       dialog.close();
       marker?.remove();
       marker = null;
       point = null;
-      picker.hidden = ghost.hidden = true;
-      container.classList.remove("picking");
-      container.removeAttribute("aria-describedby");
-      container.querySelector(".leaflet-marker-pane").inert = false;
+      endPicking();
       form.reset();
     }
     function pick() {
       dialog.close();
       marker?.remove();
+      // 위치를 다시 고르는 동안 상단 메뉴가 작성 중인 내용을 초기화하지 않도록 한다.
+      if (point) {
+        locked = document.querySelectorAll("#search-panel :is(input,select,button):enabled, #btn-sheet-toggle:enabled");
+        for (const control of locked) control.disabled = true;
+      }
       picker.hidden = ghost.hidden = false;
       container.classList.add("picking");
       container.querySelector(".leaflet-marker-pane").inert = true;
@@ -153,12 +164,9 @@ window.LocalSurvey = (() => {
     function choose(position) {
       if (picker.hidden) return;
       map.stop();
-      point = position.wrap();
+      point = (position ?? map.getCenter()).wrap();
       if (Math.abs(point.lat)>90) return;
-      picker.hidden = ghost.hidden = true;
-      container.classList.remove("picking");
-      container.removeAttribute("aria-describedby");
-      container.querySelector(".leaflet-marker-pane").inert = false;
+      endPicking();
       marker = L.marker(point,{interactive:false,keyboard:false,
         icon:L.divIcon({className:"survey-tip",iconSize:[32,42],iconAnchor:[16,42]})}).addTo(map);
       $("point").textContent = point.lat.toFixed(6) + ", " + point.lng.toFixed(6);
@@ -171,7 +179,7 @@ window.LocalSurvey = (() => {
     }
     add.onclick = () => { cancel(); prepare(); pick(); };
     $("repick").onclick = pick;
-    $("pick-here").onclick = () => choose(map.getCenter());
+    $("pick-here").onclick = () => choose();
     $("pick-here").onfocus = center;
     $("pick-cancel").onclick = $("survey-cancel").onclick = () => { cancel(); add.focus(); };
     document.addEventListener("keydown",e=>{
@@ -181,12 +189,20 @@ window.LocalSurvey = (() => {
         e.stopImmediatePropagation();
         cancel();
         add.focus();
-      } else if (e.target === container && !picker.hidden) {
+      } else if (!picker.hidden && (e.target === container || e.target === document.body)) {
         center();
         if (e.key==="Enter" && !e.repeat) {
           e.preventDefault();
           e.stopImmediatePropagation();
-          choose(map.getCenter());
+          choose();
+        } else if (Object.hasOwn(directions,e.key) && !e.altKey && !e.ctrlKey && !e.metaKey) {
+          // Enter를 바로 눌러도 방향키 한 번의 이동을 끝까지 반영한다.
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          container.focus({preventScroll:true});
+          const step = map.options.keyboardPanDelta * (e.shiftKey ? 3 : 1);
+          map.stop();
+          map.panBy(directions[e.key].map(v => v * step), {animate:false});
         }
       }
     },true);
