@@ -78,6 +78,19 @@ try:
         "nodes": list(places(snapshot["nodes"])),
         "polygons": list(zones(snapshot["polygons"])),
     }
+    def in_demo_area(lat, lng):
+        return 34.887 <= lat <= 34.895 and 128.636 <= lng <= 128.647
+
+    if len(result["nodes"]) != 20 or any(
+        not in_demo_area(p["lat"], p["lng"]) or not p["name"].startswith("시연 ")
+        for p in result["nodes"]
+    ):
+        raise ValueError("Expected 20 fictional Suwol places.")
+    for zone in result["polygons"]:
+        if not zone["name"].startswith("가상 ") or not all(
+            in_demo_area(lat, lng) for lng, lat in zone["paths"]
+        ):
+            raise ValueError("Expected fictional Suwol zones.")
 except (ValueError, KeyError, TypeError, AttributeError, OverflowError) as error:
     raise SystemExit(f"Drive demo snapshot rejected ({type(error).__name__}).") from None
 

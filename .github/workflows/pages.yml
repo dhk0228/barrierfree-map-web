@@ -8,7 +8,7 @@ on:
       refresh_from_drive:
         description: Drive 시연 데이터로 갱신
         type: boolean
-        default: true
+        default: false
 
 permissions:
   contents: read
@@ -31,7 +31,7 @@ jobs:
           persist-credentials: false
       - uses: actions/configure-pages@v5
       - name: Validate and copy Google Drive snapshot
-        if: ${{ (github.event_name == 'push' && vars.BFM_DRIVE_DOWNLOAD_URL != '') || inputs.refresh_from_drive }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.refresh_from_drive }}
         env:
           DOWNLOAD_URL: ${{ vars.BFM_DRIVE_DOWNLOAD_URL }}
         run: |
@@ -42,9 +42,15 @@ jobs:
           curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
             --retry 2 --max-time 25 --max-filesize 262144 \
             "$DOWNLOAD_URL" -o "$RUNNER_TEMP/bfm-drive.json"
-          python3 scripts/copy-demo-snapshot.py "$RUNNER_TEMP/bfm-drive.json" web/data/places.json
+      - name: Stage public assets and validate selected sample
+        env:
+          FROM_DRIVE: ${{ github.event_name == 'workflow_dispatch' && inputs.refresh_from_drive }}
+        run: |
+          snapshot=data/places.json
+          if [ "$FROM_DRIVE" = "true" ]; then snapshot="$RUNNER_TEMP/bfm-drive.json"; fi
+          python3 scripts/stage.py "$snapshot"
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: web
+          path: _site
       - uses: actions/deploy-pages@v4
         id: deployment

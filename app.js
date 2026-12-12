@@ -97,9 +97,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const mobile = matchMedia("(max-width: 740px)");
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const dataSource = BFMDataSource;
-  const defaultCenter = dataSource.isSites ? [34.8916, 128.6433] : [36.566, 128.727];
+  const defaultCenter = dataSource.isSites ? [34.8916, 128.6433] : [34.8910419, 128.6415761];
   const map = L.map("map", {
     zoomControl: true,
+    zoomSnap: dataSource.isSites ? 1 : 0.25,
     fadeAnimation: !reducedMotion.matches,
     zoomAnimation: !reducedMotion.matches,
   }).setView(defaultCenter, 16);
@@ -110,7 +111,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const mapElement = map.getContainer();
   // 축소 상태에서는 긴 구역 이름 대신 경고 기호를 남겨 장소 핀을 가리지 않는다.
   function updateZoneLabels() {
-    const compact = map.getZoom() < 16;
+    mapElement.classList.toggle("dense-pins", map.getZoom() < 15.75);
+    const compact = map.getZoom() < 16.75;
     if (mapElement.classList.contains("compact-zones") === compact) return;
     mapElement.classList.toggle("compact-zones", compact);
     state.polygonLayer.eachLayer(layer => layer.getTooltip()?.update());
@@ -119,7 +121,6 @@ document.addEventListener("DOMContentLoaded", () => {
   updateZoneLabels();
   const searchPanel = $("search-panel");
   const mapActions = $("map-actions");
-  const mapLegend = $("map-key");
 
   function syncOverlayPosition() {
     const mapBounds = mapElement.getBoundingClientRect();
@@ -165,7 +166,7 @@ document.addEventListener("DOMContentLoaded", () => {
   };
   const visiblePlaces = () => state.nodes.filter(node =>
     (state.filter === "all" || node.category === state.filter) &&
-    node.name.toLocaleLowerCase("ko-KR").includes(state.query),
+    (dataSource.isSites ? node.name : "거제시 수월동 " + node.name).toLocaleLowerCase("ko-KR").includes(state.query),
   );
   const api = BFMApi.request;
   const toast = (message, isError = false) => {
@@ -199,10 +200,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const panel = els.sidebar.getBoundingClientRect();
     const actions = mapActions.getBoundingClientRect();
     const narrow = mobile.matches;
-    const left = narrow ? 20 : panel.right - frame.left + 22;
-    const top = actions.bottom - frame.top + 16;
-    const right = narrow ? 88 : 72;
-    const bottom = narrow ? frame.bottom - panel.top + 26 : frame.bottom - mapLegend.getBoundingClientRect().top + 14;
+    const left = narrow ? 32 : panel.right - frame.left + 22;
+    const top = actions.bottom - frame.top + 24;
+    const right = narrow ? 32 : 72;
+    const bottom = narrow ? frame.bottom - panel.top + 46 : 42;
     // Keep the fitting rectangle usable when the viewport is short or enlarged.
     const scaleX = Math.min(1, Math.max(0, frame.width - 56) / (left + right));
     const scaleY = Math.min(1, Math.max(0, frame.height - 56) / (top + bottom));
@@ -545,7 +546,6 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderLegend() {
     const legend = Object.entries(statuses).map(([key, [, label]]) => statusMark(key) + label);
     legend.push('<span class="zone-symbol" aria-hidden="true"></span>위험 구역');
-    $("map-key").innerHTML = legend.map(item => '<li>' + item + '</li>').join("");
     els.legend.innerHTML = legend.map(item => '<div class="legend-item">' + item + '</div>').join("");
   }
 
@@ -807,6 +807,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const { nodes, polygons, sample } = await dataSource.load();
       if (request !== state.dataRequest) return false;
       $("preview-label").hidden = !sample;
+      $("demo-notice").hidden = !sample;
       const firstLoad = !state.dataLoaded;
       const polygonsChanged = JSON.stringify(polygons) !== JSON.stringify(state.polygons);
       const changed = firstLoad || polygonsChanged || JSON.stringify(nodes) !== JSON.stringify(state.nodes);

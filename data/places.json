@@ -1,0 +1,272 @@
+{
+  "schemaVersion": 1,
+  "sample": true,
+  "nodes": [
+    {
+      "id": 1,
+      "name": "시연 별빛 도서관",
+      "lat": 34.89191,
+      "lng": 128.63906,
+      "category": "building",
+      "verificationStatus": "verified",
+      "sourceNote": "수월동 지도 시연용 가상 장소입니다. 실측 정보가 아닙니다.",
+      "attributes": {
+        "braille": true,
+        "toilet": false
+      }
+    },
+    {
+      "id": 2,
+      "name": "시연 솔길 경사로",
+      "lat": 34.89232,
+      "lng": 128.64034,
+      "category": "ramp",
+      "verificationStatus": "needs_update",
+      "sourceNote": "수월동 지도 시연용 가상 장소입니다. 실측 정보가 아닙니다.",
+      "attributes": {
+        "wheelchair": true,
+        "braille": false
+      }
+    },
+    {
+      "id": 3,
+      "name": "시연 달빛 승강기",
+      "lat": 34.89221,
+      "lng": 128.6417,
+      "category": "elevator",
+      "verificationStatus": "not_reviewed",
+      "sourceNote": "수월동 지도 시연용 가상 장소입니다. 실측 정보가 아닙니다.",
+      "attributes": {}
+    },
+    {
+      "id": 4,
+      "name": "시연 바람 정류장",
+      "lat": 34.89229,
+      "lng": 128.64313,
+      "category": "transport",
+      "verificationStatus": "verified",
+      "sourceNote": "수월동 지도 시연용 가상 장소입니다. 실측 정보가 아닙니다.",
+      "attributes": {
+        "wheelchair": true,
+        "braille": false
+      }
+    },
+    {
+      "id": 5,
+      "name": "시연 들꽃 화장실",
+      "lat": 34.89201,
+      "lng": 128.64441,
+      "category": "toilet",
+      "verificationStatus": "verified",
+      "sourceNote": "수월동 지도 시연용 가상 장소입니다. 실측 정보가 아닙니다.",
+      "attributes": {
+        "braille": true,
+        "toilet": true
+      }
+    },
+    {
+      "id": 6,
+      "name": "시연 햇살 문화관",
+      "lat": 34.8911,
+      "lng": 128.6386,
+      "category": "building",
+      "verificationStatus": "not_reviewed",
+      "sourceNote": "수월동 지도 시연용 가상 장소입니다. 실측 정보가 아닙니다.",
+      "attributes": {}
+    },
+    {
+      "id": 7,
+      "name": "시연 나래 정류장",
+      "lat": 34.89145,
+      "lng": 128.63985,
+      "category": "transport",
+      "verificationStatus": "verified",
+      "sourceNote": "수월동 지도 시연용 가상 장소입니다. 실측 정보가 아닙니다.",
+      "attributes": {
+        "braille": true,
+        "toilet": false
+      }
+    },
+    {
+      "id": 8,
+      "name": "시연 새봄 경사로",
+      "lat": 34.8914,
+      "lng": 128.64116,
+      "category": "ramp",
+      "verificationStatus": "verified",
+      "sourceNote": "수월동 지도 시연용 가상 장소입니다. 실측 정보가 아닙니다.",
+      "attributes": {
+        "wheelchair": true,
+        "braille": false
+      }
+    },
+    {
+      "id": 9,
+      "name": "시연 노을 쉼터",
+      "lat": 34.89148,
+      "lng": 128.6425,
+      "category": "other",
+      "verificationStatus": "needs_update",
+      "sourceNote": "수월동 지도 시연용 가상 장소입니다. 실측 정보가 아닙니다.",
+      "attributes": {
+        "braille": true,
+        "toilet": false
+      }
+    },
+    {
+      "id": 10,
+      "name": "시연 새싹 승강기",
+      "lat": 34.89119,
+      "lng": 128.64383,
+      "category": "elevator",
+      "verificationStatus": "not_reviewed",
+      "sourceNote": "수월동 지도 시연용 가상 장소입니다. 실측 정보가 아닙니다.",
+      "attributes": {}
+    },
+    {
+      "id": 11,
+      "name": "시연 은하 화장실",
+      "lat": 34.89033,
+      "lng": 128.63924,
+      "category": "toilet",
+      "verificationStatus": "verified",
+      "sourceNote": "수월동 지도 시연용 가상 장소입니다. 실측 정보가 아닙니다.",
+      "attributes": {
+        "braille": true,
+        "toilet": true
+      }
+    },
+    {
+      "id": 12,
+      "name": "시연 파도 도서관",
+      "lat": 34.89052,
+      "lng": 128.64051,
+      "category": "building",
+      "verificationStatus": "verified",
+      "sourceNote": "수월동 지도 시연용 가상 장소입니다. 실측 정보가 아닙니다.",
+      "attributes": {
+        "wheelchair": true,
+        "braille": false
+      }
+    },
+    {
+      "id": 13,
+      "name": "시연 모래 경사로",
+      "lat": 34.89072,
+      "lng": 128.64181,
+      "category": "ramp",
+      "verificationStatus": "not_reviewed",
+      "sourceNote": "수월동 지도 시연용 가상 장소입니다. 실측 정보가 아닙니다.",
+      "attributes": {}
+    },
+    {
+      "id": 14,
+      "name": "시연 단풍 정류장",
+      "lat": 34.89059,
+      "lng": 128.64311,
+      "category": "transport",
+      "verificationStatus": "verified",
+      "sourceNote": "수월동 지도 시연용 가상 장소입니다. 실측 정보가 아닙니다.",
+      "attributes": {
+        "wheelchair": true,
+        "braille": false
+      }
+    },
+    {
+      "id": 15,
+      "name": "시연 푸른 문화관",
+      "lat": 34.89048,
+      "lng": 128.64452,
+      "category": "building",
+      "verificationStatus": "verified",
+      "sourceNote": "수월동 지도 시연용 가상 장소입니다. 실측 정보가 아닙니다.",
+      "attributes": {
+        "braille": true,
+        "toilet": false
+      }
+    },
+    {
+      "id": 16,
+      "name": "시연 여울 쉼터",
+      "lat": 34.88974,
+      "lng": 128.64006,
+      "category": "other",
+      "verificationStatus": "needs_update",
+      "sourceNote": "수월동 지도 시연용 가상 장소입니다. 실측 정보가 아닙니다.",
+      "attributes": {
+        "wheelchair": true,
+        "braille": false
+      }
+    },
+    {
+      "id": 17,
+      "name": "시연 하늘 승강기",
+      "lat": 34.88978,
+      "lng": 128.64132,
+      "category": "elevator",
+      "verificationStatus": "not_reviewed",
+      "sourceNote": "수월동 지도 시연용 가상 장소입니다. 실측 정보가 아닙니다.",
+      "attributes": {}
+    },
+    {
+      "id": 18,
+      "name": "시연 윤슬 화장실",
+      "lat": 34.88994,
+      "lng": 128.64254,
+      "category": "toilet",
+      "verificationStatus": "verified",
+      "sourceNote": "수월동 지도 시연용 가상 장소입니다. 실측 정보가 아닙니다.",
+      "attributes": {
+        "wheelchair": true,
+        "braille": false
+      }
+    },
+    {
+      "id": 19,
+      "name": "시연 초록 정류장",
+      "lat": 34.8897,
+      "lng": 128.64393,
+      "category": "transport",
+      "verificationStatus": "verified",
+      "sourceNote": "수월동 지도 시연용 가상 장소입니다. 실측 정보가 아닙니다.",
+      "attributes": {
+        "braille": true,
+        "toilet": false
+      }
+    },
+    {
+      "id": 20,
+      "name": "시연 산들 경사로",
+      "lat": 34.89228,
+      "lng": 128.63794,
+      "category": "ramp",
+      "verificationStatus": "not_reviewed",
+      "sourceNote": "수월동 지도 시연용 가상 장소입니다. 실측 정보가 아닙니다.",
+      "attributes": {}
+    }
+  ],
+  "polygons": [
+    {
+      "id": 1,
+      "name": "가상 구역 예시",
+      "paths": [
+        [
+          128.638,
+          34.88985
+        ],
+        [
+          128.6384,
+          34.88985
+        ],
+        [
+          128.6384,
+          34.89012
+        ],
+        [
+          128.638,
+          34.89012
+        ]
+      ]
+    }
+  ]
+}
