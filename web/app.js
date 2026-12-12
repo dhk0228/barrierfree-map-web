@@ -108,6 +108,15 @@ document.addEventListener("DOMContentLoaded", () => {
   map.zoomControl.getContainer().querySelector(".leaflet-control-zoom-in").setAttribute("aria-label", "지도 확대");
   map.zoomControl.getContainer().querySelector(".leaflet-control-zoom-out").setAttribute("aria-label", "지도 축소");
   const mapElement = map.getContainer();
+  // 축소 상태에서는 긴 구역 이름 대신 경고 기호를 남겨 장소 핀을 가리지 않는다.
+  function updateZoneLabels() {
+    const compact = map.getZoom() < 16;
+    if (mapElement.classList.contains("compact-zones") === compact) return;
+    mapElement.classList.toggle("compact-zones", compact);
+    state.polygonLayer.eachLayer(layer => layer.getTooltip()?.update());
+  }
+  map.on("zoomend", updateZoneLabels);
+  updateZoneLabels();
   const searchPanel = $("search-panel");
   const mapActions = $("map-actions");
   const mapLegend = $("map-key");
@@ -344,6 +353,12 @@ document.addEventListener("DOMContentLoaded", () => {
       const pin = marker.getElement();
       if (pin) {
         pin.dataset.placeId = String(node.id);
+        pin.addEventListener("keydown", (event) => {
+          if (state.drawing || event.repeat || !["Enter", " "].includes(event.key)) return;
+          event.preventDefault();
+          event.stopPropagation();
+          selectPlace(node, pin);
+        });
         pin.setAttribute("aria-label", node.name + " · " + labelForStatus(node.verificationStatus) + " · 상세 보기");
         pin.addEventListener("focus", () => {
           if (pin.matches(":focus-visible")) map.panInside(marker.getLatLng(), {
@@ -367,7 +382,7 @@ document.addEventListener("DOMContentLoaded", () => {
             weight: 3,
             dashArray: "8 5",
           },
-        ).bindTooltip(`⚠ ${text(polygon.name)}`, {permanent:true, direction:"center", className:"zone-label"}),
+        ).bindTooltip(`⚠ <span>${text(polygon.name)}</span>`, {permanent:true, direction:"center", className:"zone-label"}),
       ),
     );
   }
