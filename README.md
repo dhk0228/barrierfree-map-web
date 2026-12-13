@@ -1,6 +1,8 @@
 # BFM 4.6 · 수월동 보행 지도
 
-로컬 검토 브랜치입니다. [공개 지도](https://dhk0228.github.io/barrierfree-map-web/)는 4.5입니다. 기본 지도는 학교 3곳과 정류소 17곳을 표시합니다. 접근성은 전부 미확인입니다. 보행로의 현장 상태나 휠체어 통행을 보장하지 않습니다.
+[BFM 4.6 지도 열기](https://dhk0228.github.io/barrierfree-map-web/) · [보행 경로 찾기](https://dhk0228.github.io/barrierfree-map-web/#tab-route)
+
+기본 지도는 학교 3곳과 정류소 17곳을 표시합니다. 접근성은 전부 미확인입니다. 보행로의 현장 상태나 휠체어 통행을 보장하지 않습니다.
 
 ## 실행
 
@@ -21,6 +23,6 @@
 
 `app.js`와 `style.css`는 지도와 패널, `survey.js`와 `survey.css`는 개인 조사 기록과 메뉴, `walking.js`는 경로 화면, `walk-engine.js`는 브라우저 A* 탐색을 담당합니다. `public-data.js`에서 공개 자료 형식을 검사합니다. 기존 서버용 API와 운영자 권한은 정적 지도에서 사용하지 않습니다.
 
-현재 운영 워크플로는 구형 입력을 넘깁니다. 이 브랜치는 그대로 배포할 수 없습니다. 실제 공개 자료 승인, 워크플로 전환과 별도 배포 검증이 필요합니다.
+main에 변경을 반영하거나 main에서 수동 배포를 실행하면 [GitHub Actions](https://github.com/dhk0228/barrierfree-map-web/actions/workflows/pages.yml)가 경로와 공개 자료를 검사하고 허용된 파일만 Pages에 게시합니다. 장소 원본은 저장소의 `data/catalog.json`입니다. 기존 시연용 Drive 예약 동기화는 중단했습니다. 실자료 Drive 연결은 별도 승인과 검증이 필요합니다.
 
 지도 및 보행망 © [OpenStreetMap 기여자](https://www.openstreetmap.org/copyright) · [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) · [Leaflet 라이선스](vendor/leaflet/LICENSE)
