@@ -78,3 +78,60 @@
   .button, #pick, #survey { border: 2px solid currentColor; }
   :focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
 }
+/* The moving handle always measures a real grid slot, even while open. */
+@media (min-width:741px) {
+  .search-heading {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 56px 104px 80px;
+    gap:8px;
+    width:100%;
+  }
+  .tool-dock, .header-tools {display:contents}
+  .search-heading .header-tools .button.glass {pointer-events:auto;padding-inline:3px;min-height:46px}
+  .search-heading .filter-wrap .filter-select {width:100%;min-width:0}
+  .search-heading .filter-wrap {width:100%;min-width:0}
+  #folded-slot {width:100%}
+  @media (max-width:1279px) {
+    .search-heading {grid-template-columns:minmax(0,1fr) 48px 90px 76px;gap:5px}
+    .search-heading .filter-wrap .filter-select {padding-inline:28px 18px;font-size:13px}
+  }
+}
+#map.pick-route .bfm-marker, #map.pick-zone .bfm-marker {pointer-events:none;opacity:.25}
+#edge-preview {display:block;width:100%;background:#eef3e8;border-radius:14px;margin:6px 0}
+#sync-info {white-space:pre-line;font-size:13px;overflow-wrap:anywhere}
+#walk-near,#zone-begin {margin-block:12px;width:100%;font-size:14px}
+#zone-help,#edge-box small {color:var(--muted);font-size:13px}
+#zone-actions .button,.walk-pair + .button-row .button {font-size:13px;padding-inline:8px}
+#walk-pair-label,#walk-reasons {overflow-wrap:anywhere}
+@media (max-width:740px) { #route-line-label {font-size:12px;line-height:1.25;padding:4px 7px} }
+#survey #edge-select {font-size:14px}
+
+@media (min-width:741px) {
+  .explorer:has(#sidebar[data-size=open]) .search-heading {
+    grid-template-columns: minmax(0,1.45fr) minmax(0,.8fr) minmax(0,1.35fr);
+    position:relative;
+  }
+  .explorer:has(#sidebar[data-size=open]) #folded-slot {
+    position:absolute; right:0; top:0; width:80px;
+  }
+  .explorer:has(#sidebar[data-size=open]) .filter-select {text-align:center}
+  @media (max-width:1279px) {
+    .explorer:has(#sidebar[data-size=open]) #folded-slot {width:76px}
+  }
+}
+@media (max-width:740px) {
+  .filter-wrap {flex:1; min-width:0}
+  .search-heading .filter-wrap .filter-select {width:100%;min-width:0}
+}
+@media (max-width:360px) {
+  .search-heading .filter-wrap .filter-select {padding-inline:5px 17px}
+}
+@media (max-height:780px) and (min-width:741px) {
+  #survey {width:min(530px,90vw);padding:16px 22px}
+  #survey-form {display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}
+  #survey-form > :not(label), #survey-form label:has(textarea), #survey-form label:has([name=progress]) {grid-column:1/-1}
+  #survey-form output#point,#survey-form button#repick {grid-column:auto;align-self:center}
+  #survey-form label {margin-top:3px}
+  #survey-form p {margin:2px 0}
+  #edge-preview {height:92px}
+}

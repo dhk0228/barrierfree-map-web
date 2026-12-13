@@ -98,6 +98,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const dataSource = BFMDataSource;
   const { catalog } = dataSource;
   let survey;
+  if (catalog) category.kerb = ["높은 턱", "#ac4527", "🧱"];
   if (catalog) category.school = ["학교", "#456431", "🏫"];
   const titleOf = node => node.stop ? node.name + " · 정류소 " + node.stop : node.name;
   const defaultCenter = dataSource.isSites ? [34.8916, 128.6433] : [34.8910419, 128.6415761];
@@ -184,7 +185,7 @@ document.addEventListener("DOMContentLoaded", () => {
     els.map_status.textContent = message;
     els.map_status.hidden = !message;
   };
-  const walking = dataSource.isSites || catalog ? null : BFMGuide.create({ map, fitVisible, getData: () => state });
+  const walking = dataSource.isSites ? null : BFMGuide.create({ map, fitVisible, getData: () => state });
   // One focusable button travels between two layout slots. CSS transitions
   // reverse from the current frame, including when the user changes direction.
   const explorer = document.querySelector(".explorer");
@@ -192,7 +193,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const slots = { open: $("open-slot"), closed: $("folded-slot") };
   const activate = (id) => {
     survey?.cancel();
-    if (id !== "tab-route") walking?.hideComparison();
+    if (id !== "tab-route") walking?.leave();
     closeMenus();
     document.querySelectorAll('.tab').forEach(tab => {
       const active = tab.dataset.tab === id;
@@ -205,6 +206,7 @@ document.addEventListener("DOMContentLoaded", () => {
       panel.hidden = panel.id !== id;
     });
     setSheetSize("open");
+    if (id==="tab-route") walking?.resume();
   };
   function viewPadding() {
     const frame = mapElement.getBoundingClientRect();
@@ -298,7 +300,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (mobile.matches) setSheetSize("closed");
         fitVisible(L.latLngBounds([[place.lat, place.lng]]), false);
         state.markers.get(place.id)?.getElement()?.focus({preventScroll:true});
-      });
+      }, survey.edit, survey.remove, setEndpoint);
       return;
     }
     const access = [
@@ -439,7 +441,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const name = text(node.name);
       if (catalog) return '<article class="item-card"><button type="button" class="place-body" data-focus="' +
         node.id + '" aria-controls="selected-place"><strong>' + name + '</strong><span class="place-meta">' +
-        text(node.nearby || node.address) + '</span><span class="status-pill facility-type">' + (node.local ? '내 임시 기록' : node.stop ? '정류소 ' + node.stop : '학교') +
+        text(node.nearby || node.address || "구간 지정") + '</span><span class="status-pill facility-type">' + (node.local ? '내 임시 기록' : node.stop ? '정류소 ' + node.stop : category[node.category][0]) +
         '</span></button></article>';
       const date = formatDate(node.verifiedAt);
       return '<article class="item-card">' +
@@ -525,6 +527,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const polygon = state.polygons.find(item => item.id === Number(button.dataset.zone));
       fitVisible(L.latLngBounds(polygon.paths.map(([lng,lat]) => [lat,lng])));
     });
+    survey?.bindZones(state.polygons);
     els.polygon_list_container.querySelectorAll("[data-edit-zone]").forEach((button) => {
       button.onclick = () => {
         if (state.drawing) return toast("현재 구역을 저장하거나 취소해 주세요.", true);
@@ -539,7 +542,7 @@ document.addEventListener("DOMContentLoaded", () => {
     wireMenus(els.polygon_list_container);
   }
   function renderStats() {
-    if (catalog) return LocalSurvey.stats(els.stats_container, state.nodes);
+    if (catalog) return LocalSurvey.stats(els.stats_container, state.nodes, state.polygons);
     const verified = state.nodes.filter(
       (node) => node.verificationStatus === "verified",
     ).length;
@@ -855,7 +858,7 @@ document.addEventListener("DOMContentLoaded", () => {
   async function loadData() {
     const request = ++state.dataRequest;
     try {
-      const { nodes, polygons, sample } = await dataSource.load();
+      const { nodes, polygons, sample, graph } = await dataSource.load();
       if (request !== state.dataRequest) return false;
       $("preview-label").hidden = !sample && !catalog;
       if (catalog) $("add-local").disabled = false;
@@ -883,6 +886,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const pinId = active?.dataset.placeId;
         const activeInSelection = $("selected-place").contains(active);
         const oldSelected = state.nodes.find(node => node.id === state.selectedId);
+        state.graph = graph;
         state.nodes = nodes;
         state.polygons = polygons;
         state.sample = sample;
@@ -1213,19 +1217,25 @@ document.addEventListener("DOMContentLoaded", () => {
   renderDataStatus();
   if (catalog) {
     survey = LocalSurvey.create(map, () => {
+      walking.leave();
       closeSelection();
       setSheetSize("closed");
-    }, node => {
-      state.nodes.push(node);
+    }, (node,removed) => {
+      closeSelection();
+      state.nodes=state.nodes.filter(p=>p.id!==(removed ?? node.id));
+      if (node) state.nodes.push(node);
       state.filter = els.filter_category.value = "all";
       state.query = els.global_search.value = "";
       renderAll();
-      selectPlace(node, $("add-local"));
-      toast("이 브라우저에 임시 저장했습니다.");
-    });
-  } else if (!dataSource.isSites) {
-    $("back-live").hidden = false;
-    $("preview-label").textContent = "가상 시연";
+      walking.refresh();
+      if (node) selectPlace(node, $("add-local"));
+      else { activate("tab-list"); $("result-heading").focus(); }
+      toast(node?"이 브라우저에 임시 저장했습니다.":"내 기록을 삭제했습니다.");
+    }, ()=>state.graph, zones=>{
+      state.polygons=[...state.polygons.filter(z=>!z.local),...zones];
+      renderAll();
+      walking.refresh();
+    }, confirmDelete,toast);
     if (["#tab-route", "#tab-zone"].includes(location.hash)) activate(location.hash.slice(1));
   }
   renderLegend();

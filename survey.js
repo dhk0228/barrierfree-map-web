@@ -8,24 +8,18 @@ window.LocalSurvey = (() => {
     parent.append(item);
     return item;
   };
-  function metadata(n) {
-    const {address, point, ref, checked, stop, source, registry, referenceDate, nearby} = n;
-    if (!address || !point || !ref || !checked || n.verificationStatus !== "not_reviewed" ||
-        !/^https:\/\/www\.data\.go\.kr\/data\//.test(source) ||
-        (registry && !registry.startsWith("https://bis.geoje.go.kr/"))) throw Error("출처 오류");
-    return {address, point, ref, checked, stop, source, registry, referenceDate, nearby};
-  }
   function read() {
     const rows = JSON.parse(localStorage.getItem(key) || "[]");
     const seen = new Set();
-    return rows.map(({id, name, category, lat, lng, progress, note}) => {
+    return rows.map(({id, name, category, lat, lng, progress, note, edgeId}) => {
       if (!Number.isSafeInteger(id) || id >= 0 || seen.has(id) ||
           !Number.isFinite(lat) || Math.abs(lat)>90 || !Number.isFinite(lng) || Math.abs(lng)>180 ||
           typeof name !== "string" || !name.trim() || name.length>60 || typeof note !== "string" ||
           !Array.from($("survey-form").elements.category.options).some(o => o.value && o.value === category) ||
           !Array.from($("survey-form").elements.progress.options).some(o => o.value === progress)) throw Error();
       seen.add(id);
-      return {id, name, category, lat, lng, progress, note, local:true, address:"내 브라우저 · " +
+      if (edgeId!=null && (typeof edgeId!=="string" || !BFMRun.isBlock(category))) throw Error();
+      return {id, name, category, lat, lng, progress, note, edgeId, local:true, address:"내 브라우저 · " +
         lat.toFixed(5) + ", " + lng.toFixed(5), verificationStatus:"not_reviewed", attributes:{}};
     });
   }
@@ -36,7 +30,7 @@ window.LocalSurvey = (() => {
       return [];
     }
   }
-  function detail(root, n, close, view) {
+  function detail(root, n, close, view, edit, remove, endpoint) {
     root.innerHTML = '<div class="selection-top"><h2 id="selection-title" tabindex="-1"></h2>' +
       '<button id="selection-close" class="button button-secondary">목록으로</button></div>' +
       '<h3 class="access-unknown">접근성 미확인</h3>' +
@@ -50,12 +44,29 @@ window.LocalSurvey = (() => {
       label(div,"dt",k);
       return label(div,"dd",v);
     };
+    const actions=label(root,"div","");
+    actions.className="button-row";
+    const action=(title,fn)=>{
+      const btn=label(actions,"button",title);
+      btn.className="button button-secondary";
+      btn.onclick=fn;
+    };
+    action("출발지 설정",()=>endpoint("start",n));
+    action("도착지 설정",()=>endpoint("end",n));
+    if (BFMRun.isBlock(n.category)) row("우회 구간",n.edgeId || "미지정 · 경로에 미반영");
     if (n.local) {
+      action("수정",()=>edit(n));
+      action("삭제",()=>remove(n));
       row("내 기록",n.address);
       row("분류",Array.from($("filter-category").options).find(o=>o.value===n.category).text);
       row("조사 상태",n.progress);
       row("메모",n.note || "없음");
     } else {
+      if (n.accessNode) row("연결 근거",n.accessEvidence);
+      if (BFMRun.isBlock(n.category)) {
+        row("구간 확인일",n.checked);
+        return;
+      }
       row(n.stop ? "정류소" : "주소", n.address);
       row("위치", n.point);
       if (n.nearby) row("주변 학교", n.nearby);
@@ -67,18 +78,18 @@ window.LocalSurvey = (() => {
       row("출처 확인일", n.checked);
     }
   }
-  function stats(root, nodes) {
+  function stats(root, nodes, polygons) {
     const count = nodes.filter(n=>!n.local).length;
     root.replaceChildren();
-    for (const [value, name] of [[count,"공공자료 장소"],[count,"접근성 미확인"],[0,"현장 검증 완료"],[nodes.length-count,"내 임시 기록"]]) {
+    for (const [value, name] of [[count,"공공자료 장소"],[count,"접근성 미확인"],[0,"현장 검증 완료"],[nodes.length-count,"내 임시 핀"],[polygons.length,"위험 구역"],[nodes.filter(n=>n.edgeId).length,"우회 장애물"]]) {
       const tile = label(root,"div","");
       tile.className = "stat-tile";
       label(tile,"strong",value);
       label(tile,"span",name);
     }
-    $("export-local").disabled = nodes.length === count;
+    $("export-local").disabled = nodes.length === count && !polygons.some(z=>z.local);
   }
-  function create(map, prepare, saved) {
+  function create(map, prepare, saved, graph, changedZones, confirmDelete, toast) {
     const add = $("add-local"), picker = $("pick"), dialog = $("survey"), form = $("survey-form");
     const container = map.getContainer(), fields = form.elements;
     add.hidden = false;
@@ -88,31 +99,22 @@ window.LocalSurvey = (() => {
     filter.add(new Option("학교","school"),1);
     fields.category.add(new Option("선택하세요",""));
     for (const option of Array.from(filter.options).slice(1)) fields.category.add(option.cloneNode(true));
-    for (const [id, message, link] of [
-      ["tab-route","실제 장소 간 접근성 경로 데이터가 없습니다.","가상 경로 비교"],
-      ["tab-zone","위험 여부는 미확인입니다. 등록된 현장 조사 자료가 없습니다.","가상 위험 구역 보기"]
-    ]) {
-      const note = document.createElement("div");
-      note.className = "catalog-note";
-      label(note,"p",message);
-      label(note,"a",link + " · 시연 지도 열기").href = "?demo=1#" + id;
-      $(id).prepend(note);
-    }
     $("tab-data").querySelector("p").textContent = "공공자료의 위치 정보와 현장 조사를 구분합니다.";
     $("stats-container").insertAdjacentHTML("afterend",
       '<p id="local-warning" hidden>브라우저 기록을 읽지 못했습니다. 기존 기록은 유지됩니다.</p>' +
       '<button id="export-local" class="button" disabled>내 임시 기록 내보내기</button>');
     $("export-local").onclick = () => {
       const drafts = load();
-      if (!drafts.length) return;
+      const regions=zones(graph());
+      if (!drafts.length && !regions.length) return;
       const link = document.createElement("a");
-      link.href = URL.createObjectURL(new Blob([JSON.stringify({version:1,drafts},null,2)],{type:"application/json"}));
+      link.href = URL.createObjectURL(new Blob([JSON.stringify({version:2,drafts,regions},null,2)],{type:"application/json"}));
       link.download = "bfm-local-drafts.json";
       link.click();
       setTimeout(()=>URL.revokeObjectURL(link.href),10000);
     };
 
-    let point, marker, locked = [];
+    let point, marker, editing, locked = [];
     const directions = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]};
     const ghost = document.createElement("span");
     ghost.className = "survey-tip";
@@ -143,6 +145,7 @@ window.LocalSurvey = (() => {
       marker = null;
       point = null;
       endPicking();
+      editing=null;
       form.reset();
     }
     function pick() {
@@ -164,20 +167,72 @@ window.LocalSurvey = (() => {
     function choose(position) {
       if (picker.hidden) return;
       map.stop();
-      point = (position ?? map.getCenter()).wrap();
+      const chosen = position ?? map.getCenter();
+      point = Math.abs(chosen.lng)>180 ? chosen.wrap() : chosen;
       if (Math.abs(point.lat)>90) return;
       endPicking();
       marker = L.marker(point,{interactive:false,keyboard:false,
         icon:L.divIcon({className:"survey-tip",iconSize:[32,42],iconAnchor:[16,42]})}).addTo(map);
       $("point").textContent = point.lat.toFixed(6) + ", " + point.lng.toFixed(6);
       $("save-error").textContent = "";
+      $("survey-title").textContent=editing?"내 기록 수정":"② 상세정보 입력";
+      updateEdges();
       dialog.showModal();
       validate();
+    }
+    // Only explicit segment confirmation blocks a path. The 12 m range only limits suggestions.
+    const edgeSelect=$("edge-select");
+    function updateEdges() {
+      $("edge-box").hidden=!BFMRun.isBlock(fields.category.value);
+      edgeSelect.replaceChildren(new Option("구간 미지정 · 차단하지 않음",""));
+      if ($("edge-box").hidden) return;
+      for (const [i,e] of graph().nearby(point).entries()) {
+        const type=e.kind==="sidewalk"?"보도":"횡단보도";
+        edgeSelect.add(new Option((i+1)+". "+type+" · 핀에서 "+e.gap.toFixed(1)+"m · "+e.length.toFixed(0)+"m 구간",e.id));
+      }
+      if (editing?.edgeId && point.lat===editing.lat && point.lng===editing.lng && graph().edges.has(editing.edgeId))
+        edgeSelect.value=editing.edgeId;
+      preview();
+    }
+    function preview() {
+      const svg=$("edge-preview"), g=graph();
+      const xy=id=>{
+        const [lat,lng]=g.points[id];
+        return [140+(lng-point.lng)*91200*3,56-(lat-point.lat)*111195*3];
+      };
+      const line=(e,active)=>{
+        const [x,y]=xy(e.a),[u,v]=xy(e.b);
+        return '<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'" stroke="'+(active?"#aa3015":"#688077")+'" stroke-width="'+(active?6:2)+'"/>';
+      };
+      const selected=g.edges.get(edgeSelect.value);
+      svg.innerHTML=[...g.edges.values()].map(e=>line(e,false)).join("")+
+        (selected?line(selected,true):"")+'<circle cx="140" cy="56" r="5" stroke="white" fill="#162839"/>';
+    }
+    fields.category.onchange=updateEdges;
+    edgeSelect.onchange=preview;
+    function edit(n) {
+      cancel();
+      editing=n;
+      fields.titleText.value=n.name;
+      fields.category.value=n.category;
+      fields.progress.value=n.progress;
+      fields.note.value=n.note;
+      picker.hidden=false;
+      choose(L.latLng(n.lat,n.lng));
+    }
+    async function remove(n) {
+      if (!await confirmDelete(n.name)) return;
+      try {
+        const rows=read();
+        if (JSON.stringify(rows.find(row=>row.id===n.id))!==JSON.stringify(n)) throw Error();
+        localStorage.setItem(key,JSON.stringify(rows.filter(row=>row.id!==n.id)));
+      } catch { return toast("삭제하지 못했습니다.",true); }
+      saved(null,n.id);
     }
     function validate() {
       $("save-local").disabled = !fields.titleText.value.trim() || !fields.category.value || !point;
     }
-    add.onclick = () => { cancel(); prepare(); pick(); };
+    add.onclick = () => { zoneMode.cancel(); cancel(); prepare(); pick(); };
     $("repick").onclick = pick;
     $("pick-here").onclick = () => choose();
     $("pick-here").onfocus = center;
@@ -222,14 +277,21 @@ window.LocalSurvey = (() => {
     form.onsubmit = e=>{
       e.preventDefault();
       if (!dialog.open || !point || $("save-local").disabled) return;
-      const draft = {id:-Date.now(),lat:point.lat,lng:point.lng,name:fields.titleText.value.trim(),
+      const draft = {id:editing?.id ?? -Date.now(),edgeId:edgeSelect.value||undefined,lat:point.lat,lng:point.lng,name:fields.titleText.value.trim(),
         category:fields.category.value,progress:fields.progress.value,note:fields.note.value.trim()};
       let record;
       try {
         const drafts = read();
-        if (drafts.some(n=>n.id===draft.id)) throw Error();
-        localStorage.setItem(key,JSON.stringify([...drafts,draft]));
-        record = read().at(-1);
+        const index=drafts.findIndex(n=>n.id===draft.id);
+        if (editing) {
+          if (index<0 || JSON.stringify(drafts[index])!==JSON.stringify(editing)) throw Error();
+          drafts[index]=draft;
+        } else {
+          if (index>=0) throw Error();
+          drafts.push(draft);
+        }
+        localStorage.setItem(key,JSON.stringify(drafts));
+        record = read().find(row=>row.id===draft.id);
       } catch {
         $("save-error").textContent = "임시 저장 실패. 브라우저 저장 권한과 남은 공간을 확인하세요.";
         return;
@@ -237,7 +299,84 @@ window.LocalSurvey = (() => {
       cancel();
       saved(record);
     };
-    return {cancel};
+    const zoneMode=zoneEditor(map,graph,changedZones,confirmDelete,toast);
+    return {cancel:()=>{cancel(); zoneMode.cancel();},edit,remove,bindZones:zoneMode.bind};
   }
-  return {metadata,load,detail,stats,create};
+  const zoneKey="bfm.local-zones.v1";
+  function zones(g) {
+    const list=JSON.parse(localStorage.getItem(zoneKey)||"[]");
+    if (!Array.isArray(list) || new Set(list.map(z=>z.id)).size!==list.length) throw Error("구역 오류");
+    return list.map(({id,name,paths})=>{
+      if (!Number.isSafeInteger(id) || id>=0 || typeof name!=="string" || !name.trim()) throw Error("구역 오류");
+      BFMPublic.ring(paths,g);
+      return {id,name,paths,local:true};
+    });
+  }
+  function zoneEditor(map,graph,changed,confirmDelete,toast) {
+    const points=[], hint=$("zone-help"), actions=$("zone-actions"), begin=$("zone-begin");
+    const layer=L.layerGroup().addTo(map);
+    $("local-zones").hidden=false;
+    function draw() {
+      layer.clearLayers();
+      for (const p of points) L.circleMarker(p,{radius:5,color:"#b03c18",interactive:false}).addTo(layer);
+      L.polygon(points,{color:"#b03c18",interactive:false}).addTo(layer);
+      hint.textContent="지도 클릭으로 꼭짓점 추가 · "+points.length+" / 250 · 이 브라우저에만 저장";
+      $("zone-save").disabled=points.length<3;
+    }
+    function cancel() {
+      if (actions.hidden) return;
+      layer.clearLayers();
+      points.length=0;
+      map.getContainer().classList.remove("pick-zone");
+      begin.hidden=false;
+      actions.hidden=true;
+      $("zone-title").value="";
+      hint.textContent="이 브라우저에서만 적용됩니다.";
+    }
+    begin.onclick=()=>{
+      if (!graph()) return;
+      begin.hidden=true;
+      actions.hidden=false;
+      map.getContainer().classList.add("pick-zone");
+      draw();
+      $("zone-title").focus();
+    };
+    map.on("click",e=>{
+      if (actions.hidden || points.length>=250) return;
+      if (!graph().contains(e.latlng.lat,e.latlng.lng)) return toast("보행망 범위 밖입니다.",true);
+      points.push(e.latlng);
+      draw();
+    });
+    $("zone-undo").onclick=()=>{points.pop();draw();};
+    $("zone-cancel").onclick=cancel;
+    document.addEventListener("keydown",e=>{if(e.key==="Escape") cancel();});
+    function store(list) {
+      localStorage.setItem(zoneKey,JSON.stringify(list));
+      cancel();
+      changed(list);
+      begin.focus();
+    }
+    $("zone-save").onclick=()=>{
+      const name=$("zone-title").value.trim();
+      if (!name) return $("zone-title").focus();
+      const paths=points.map(p=>[p.lng,p.lat]);
+      try {
+        BFMPublic.ring(paths,graph());
+        store([...zones(graph()),{id:-Date.now(),name,paths,local:true}]);
+      } catch { toast("저장 실패 · 중복점, 경계 교차 또는 저장 공간을 확인하세요.",true); }
+    };
+    function bind(list) {
+      for (const z of list.filter(z=>z.local)) {
+        const button=label($("polygon-list-container").querySelector('[data-zone="'+z.id+'"]').parentElement,"button","삭제");
+        button.className="button";
+        button.onclick=async()=>{
+          if (!await confirmDelete(z.name)) return;
+          try { store(zones(graph()).filter(row=>row.id!==z.id)); }
+          catch { toast("구역 삭제 실패",true); }
+        };
+      }
+    }
+    return {cancel,bind};
+  }
+  return {load,zones,detail,stats,create};
 })();
