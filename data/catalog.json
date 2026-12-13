@@ -1,5 +1,8 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 46,
+  "sourceType": "catalog",
+  "modifiedAt": null,
+  "checkedAt": null,
   "sample": false,
   "nodes": [
     {
