@@ -1,13 +1,18 @@
-# 수월동 공개 시연 JSON
+# 4.6 공개 자료 계약
 
-실측 자료가 아닙니다. 초기 가상 장소는 20개, 가상 구역은 1개입니다. 운영 원본, 개인 주소, 연락처, 실제 접근성이나 위험을 단정하는 내용을 포함하지 마세요. Drive 파일 자체가 링크로 공개되므로 업로드 전에 이름과 메모를 직접 검토하세요.
+현재 소스는 저장소의 catalog.json이다. sourceType은 catalog이고 정확한 자료 변경 시각과 동기화 시각은 null이다. checked는 장소별 출처 확인일이다. 운영 Drive는 연결하지 않았다.
 
-- UTF-8 JSON, 최대 256 KiB, schemaVersion은 정수 1, sample은 true여야 합니다.
-- nodes 배열에는 장소가 한 곳 이상 필요합니다. 추가·삭제할 수 있으며 중복 ID는 허용하지 않습니다.
-- 장소마다 양의 정수 id, ‘시연 ’으로 시작하는 name, 숫자 lat와 lng, category, verificationStatus를 넣습니다.
-- category는 building, stairs, ramp, elevator, transport, toilet, obstacle, other 중 하나입니다. 상태는 verified, needs_update, not_reviewed 중 하나입니다.
-- 선택 항목은 verifiedAt(날짜 YYYY-MM-DD), sourceNote(공개용 메모 300자 이내), attributes입니다. attributes에는 wheelchair, braille, toilet만 true 또는 false로 기록합니다. 미확인은 해당 키를 생략합니다.
-- polygons는 빈 배열도 가능합니다. 구역에는 고유 양의 정수 id, ‘가상 ’으로 시작하는 name, 세 점 이상의 paths를 넣습니다. 각 점은 [경도, 위도]입니다.
-- 이름은 70자 이내이며 장소와 구역 모두 위도 34.887~34.895, 경도 128.636~128.647 범위에 있어야 합니다. 정의되지 않은 필드와 이전 안동 데이터는 거부합니다.
+## 승인된 입력
 
-저장소 루트에서 `python scripts/stage.py 공개후보.json`으로 배포 전 검증할 수 있습니다. 기존 _site 폴더는 먼저 다른 위치로 옮기세요. [자동 반영 및 복구 방법](../README.md)을 참고하세요.
+4.6 전용으로 공개 승인을 받은 단일 JSON만 허용한다. 원본의 최상위 필드는 schemaVersion 46, sample false, approvedPublic true, modifiedAt(UTC 초 단위 ISO 8601), nodes, polygons다. 기존 시연 파일 ID는 사용하지 않는다. 파일은 512 KiB 이하이며 공개 전 사람이 이름과 내용의 개인정보·저작권·실측 근거를 검토해야 한다. 플래그 하나만으로 공개 권한이 생기지 않는다.
+
+- 학교와 정류소는 catalog.json의 항목별 필드를 따른다. 확인된 출입 연결만 accessNode(OSM node ID 문자열)와 accessEvidence(공개 가능한 확인 근거)를 함께 넣는다. 가깝다는 이유만으로 지점을 지정하지 않는다.
+- 장애물은 id, name, lat, lng, category(stairs, kerb, obstacle), edgeId, checked가 필요하다. 실제 구간 키와 위치를 대조한다.
+- 구역은 id, name, paths로 구성한다. [경도, 위도] 순으로 닫는 점 중복 없이 3~250개를 입력한다. 구역과 장소의 양의 정수 ID는 겹치지 않아야 한다.
+- 원본·개인 기록·사진·연락처·권한 정보·키는 허용하지 않는다. 허용하지 않은 필드, 검증 실패, 과거 시각, 같은 시각에 다른 내용이 들어오면 갱신을 중단한다.
+
+## 운영 전환 전 확인
+
+`scripts/sync-public.cjs`는 운영 전환 시 별도 승인된 BFM_APPROVED_PUBLIC_46_ID만 사용한다. 읽기 요청과 검증이 성공하면 승인 플래그를 제외하고 sourceType과 checkedAt을 추가한다. 이전 파일과 내용이 같으면 파일에 쓰지 않고 실행 결과에만 확인 시각을 반환한다. 변경 시 같은 폴더의 임시 파일을 교체한다. 실패하면 기존 파일을 유지한다. 기본적으로 ID가 없으면 중단한다. 비공개 파일 공유나 인증 변경은 하지 않는다.
+
+현재 Actions와 연결하지 않았다. 향후 별도 승인 후 워크플로에서 직전 정상 공개 사본을 먼저 가져와 변경 여부를 대조하고, 소스 변경 배포와 자료만 갱신하는 예약 실행을 구분한다. 동일 자료의 정기 재배포는 생략하고 검사 결과는 실행 기록에 남긴다. 기존 구형 입력을 stage.py에 넘기면 중단된다. 실제 Drive 다운로드·리디렉션 정책, 자동화, 배포 산출물은 전환 전에 별도 검증한다. 화면은 배포 자료의 checkedAt만 보여 주며 실시간 실행 성공으로 표시하지 않는다.

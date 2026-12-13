@@ -1,4 +1,4 @@
-# 4.5 장소 자료
+# 4.6 장소 자료
 
 2026-12-12에 자료를 대조했다. 핀은 학교 3곳과 정류소 17곳으로 구성된다. 모든 장소의 접근성과 위험 여부는 미확인이다. 현장 조사 결과, 출입구 위치, 무장애 경로로 해석할 수 없다.
 
@@ -32,10 +32,6 @@
 |수월|1327|GJB988|
 |수양마을|1345|GJB471|
 
-## 데이터 분리와 임포트
+## 4.6 연결
 
-- 기본 화면은 data/catalog.json을 읽는다. 이 파일 자체가 별도 검토용 임포트 자료다. schemaVersion 1, sample false, 양의 정수 id, 위경도 lat/lng, category school 또는 transport, ref 원본 번호, stop 정류소 번호, point 좌표 성격, source 및 registry 출처, referenceDate 기준일, checked 자료 확인일을 쓴다. verificationStatus는 not_reviewed, attributes는 빈 객체, polygons는 빈 배열이다. 출처 확인일을 접근성 검토일로 전환하지 않는다.
-- 기존 data/places.json과 data/walk-demo.json은 변경하지 않았다. ?demo=1#tab-route 및 ?demo=1#tab-zone에서만 예제를 연다. 실제 장소와 예제의 ID를 연결하지 않는다. 시연 지도에서 ‘장소 지도’를 누르면 돌아간다.
-- scripts/stage.py는 공개 파일 목록에 survey.js, survey.css, data/catalog.json을 추가한다. 기존 scripts/copy-demo-snapshot.py는 sample true인 시연 자료만 통과시키며 catalog.json을 거부해야 정상이다. 기존 Drive → Actions 동기화는 시연 화면에만 해당한다. 실자료 전환 전에는 출처 및 공개 허용 필드를 검사하는 별도 임포터와 권한 검토가 필요하다. Drive 시연 파일에 덮어쓰지 않는다.
-- 장소 추가는 지도 클릭 또는 지도 이동 후 Enter 및 ‘이 위치 선택’으로 진행한다. 음수 ID의 기록은 이 브라우저의 localStorage에만 남는다. 메모에 개인정보를 넣지 않는다. 데이터 탭 JSON 내보내기는 개인 기록 백업용이며 자동 업로드나 재임포트 기능은 없다. 저장소를 지우면 기록이 사라진다.
-- 저장소 루트에서 `node ../웹_미리보기/preview.mjs` 실행 후 http://127.0.0.1:4173/barrierfree-map-web/ 에서 확인한다. 로컬 배포 점검은 _site가 없는 상태에서 `python -B scripts/stage.py` 후 `node ../웹_미리보기/preview.mjs --staged`를 사용한다. 두 서버는 동시에 같은 포트를 쓸 수 없다. 경로 회귀 검사는 `node scripts/test-walk.cjs`로 진행한다.
+[공개 자료 계약](README.md)에 맞춰 schemaVersion 46으로 변경했다. 20개 장소는 표시 위치만 수록했다. 출입 연결점은 원본 자료에 없어 모두 비워 두었다. 접근성 조사일과 자료 출처 확인일을 구분한다. 학교 주변 및 정류소와의 직선거리는 위치 식별용이며 보행 거리와 다르다.
