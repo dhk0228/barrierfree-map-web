@@ -1,8 +1,8 @@
-// Run with node scripts/test-walk.cjs. No network or changes to the public snapshot.
+// Run with node tests/legacy/test-walk.cjs. No network or changes to the public snapshot.
 const assert = require("node:assert/strict");
-const {plan, touches} = require("../walk-engine.js");
-const graph = require("../data/walk-demo.json");
-const data = require("../data/places.json");
+const {plan, touches} = require("./walk-engine.js");
+const graph = require("./walk-demo.json");
+const data = require("./places.json");
 const run = (d=data, g=graph, a=6, b=16) => plan(g,d,a,b);
 const {base,route,avoided} = run();
 assert.equal(base.meters,314);
