@@ -3,6 +3,8 @@ name: Publish BFM Pages
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: '17 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -25,15 +27,33 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/configure-pages@v5
       - name: Check real pedestrian network and public data contract
         run: |
           node tests/routes.cjs
           node tests/sync.cjs
+      - name: Read approved Drive source and last published snapshot
+        id: snapshot
+        env:
+          FILE_ID: ${{ vars.BFM_PUBLIC_47_ID }}
+        run: |
+          set -euo pipefail
+          [[ "$FILE_ID" =~ ^[a-zA-Z0-9_-]{20,128}$ ]] || { echo "::error::Missing public Drive source"; exit 1; }
+          fetch() {
+            curl --silent --show-error --fail --location --max-redirs 3 --proto '=https' --proto-redir '=https' \
+              --retry 2 --max-time 30 --max-filesize 524288 "$1" -o "$2"
+          }
+          fetch "https://drive.usercontent.google.com/download?export=download&id=$FILE_ID" "$RUNNER_TEMP/source.json"
+          fetch "https://dhk0228.github.io/barrierfree-map-web/data/catalog.json?run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" "$RUNNER_TEMP/previous.json"
+          node scripts/sync-public.cjs "$RUNNER_TEMP/source.json" "$RUNNER_TEMP/previous.json"
+      - uses: actions/configure-pages@v5
+        if: github.event_name != 'schedule' || steps.snapshot.outputs.changed == 'true'
       - name: Stage public map files only
+        if: github.event_name != 'schedule' || steps.snapshot.outputs.changed == 'true'
         run: python3 scripts/stage.py
       - uses: actions/upload-pages-artifact@v4
+        if: github.event_name != 'schedule' || steps.snapshot.outputs.changed == 'true'
         with:
           path: _site
       - uses: actions/deploy-pages@v4
+        if: github.event_name != 'schedule' || steps.snapshot.outputs.changed == 'true'
         id: deployment

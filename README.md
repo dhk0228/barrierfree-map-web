@@ -24,6 +24,6 @@
 
 `app.js`와 `style.css`는 지도와 패널, `survey.js`와 `survey.css`는 개인 조사 기록과 메뉴, `walking.js`는 경로 화면, `walk-engine.js`는 브라우저 A* 탐색을 담당합니다. `public-data.js`에서 공개 자료 형식을 검사합니다. 기존 서버용 API와 운영자 권한은 정적 지도에서 사용하지 않습니다.
 
-main에 변경을 반영하거나 main에서 수동 배포를 실행하면 [GitHub Actions](https://github.com/dhk0228/barrierfree-map-web/actions/workflows/pages.yml)가 경로와 공개 자료를 검사하고 허용된 파일만 Pages에 게시합니다. 장소 원본은 저장소의 `data/catalog.json`입니다. 기존 시연용 Drive 예약 동기화는 중단했습니다. 실자료 Drive 연결은 별도 승인과 검증이 필요합니다.
+main에 변경을 반영하거나 main에서 수동 배포를 실행하면 [GitHub Actions](https://github.com/dhk0228/barrierfree-map-web/actions/workflows/pages.yml)가 경로와 공개 자료를 검사하고 허용된 파일만 Pages에 게시합니다. 로컬 기본값은 `data/catalog.json`입니다. 4.7 운영 전환 시 공개 승인된 Drive 파일 하나를 매시 17분에 조회하고 변경된 경우에만 예약 배포합니다. [동기화 절차](data/README.md)에 따라 파일 ID를 지정해야 하며 기존 시연 파일은 사용하지 않습니다. 자료 확인 시각과 마지막 예약 실행은 구분합니다.
 
 지도 및 보행망 © [OpenStreetMap 기여자](https://www.openstreetmap.org/copyright) · [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) · [Leaflet 라이선스](vendor/leaflet/LICENSE)

@@ -26,6 +26,26 @@ try {
   assert.equal(run({...sample,nodes:nodes.slice(1),modifiedAt:"2026-12-12T07:00:00Z"}).changed,true);
   assert.throws(()=>run(sample));
   console.log("Offline fixture: changed / unchanged / rejected / retained / stale OK");
+  const seed=require("../data/catalog.json");
+  const {reconcile}=require("../scripts/sync-public.cjs");
+  const live=JSON.stringify(seed), input=JSON.stringify(sample);
+  const now="2026-12-13T01:00:00Z";
+  fs.writeFileSync(target,live);
+  assert.throws(()=>reconcile(JSON.stringify({...sample,nodes:nodes.slice(1)}),live,target,now));
+  assert.equal(fs.readFileSync(target,"utf8"),live);
+  assert.equal(reconcile(input,live,target,now).changed,true);
+  const published=fs.readFileSync(target,"utf8");
+  fs.writeFileSync(target,live);
+  assert.equal(reconcile(input,published,target,"2026-12-13T02:00:00Z").changed,false);
+  assert.equal(fs.readFileSync(target,"utf8"),published);
+  const update=JSON.stringify({...sample,nodes:nodes.slice(1),modifiedAt:"2026-12-12T08:00:00Z"});
+  assert.equal(reconcile(update,published,target,now).changed,true);
+  const latest=fs.readFileSync(target,"utf8");
+  for(const invalid of [input,"{}","<html>",update.replace("false","true")]) {
+    assert.throws(()=>reconcile(invalid,latest,target,now));
+    assert.equal(fs.readFileSync(target,"utf8"),latest);
+  }
+  console.log("Fresh runner: initial guard, unchanged timestamp, update, rollback prevention OK");
 } finally {
   if (fs.existsSync(target)) fs.unlinkSync(target);
   fs.rmdirSync(dir);

@@ -24,22 +24,38 @@ function sync(raw,target,now=new Date().toISOString().slice(0,19)+"Z") {
   return {changed:true,checkedAt:now};
 }
 
-async function readApproved() {
-  const id=process.env.BFM_APPROVED_PUBLIC_46_ID;
-  if (!id || !/^[\w-]{20,128}$/.test(id)) throw Error("4.6 공개 원본 미연결");
-  const res=await fetch("https://drive.usercontent.google.com/download?export=download&id="+id,
-    {redirect:"error",signal:AbortSignal.timeout(20000),credentials:"omit"});
-  if (!res.ok) throw Error("Drive 공개 파일 조회 실패");
-  let bytes=0;
-  const parts=[];
-  for await (const chunk of res.body) {
-    if ((bytes+=chunk.length)>524288) throw Error("파일 용량 초과");
-    parts.push(chunk);
+// Validate against the last published snapshot, never just the checkout's seed.
+function reconcile(raw,live,target,now) {
+  const prev=validate(JSON.parse(live),g);
+  const candidate=path.join(path.dirname(target),".catalog-"+process.pid+".json");
+  fs.writeFileSync(candidate,live,{flag:"wx"});
+  try {
+    const result=sync(raw,candidate,now);
+    if (prev.sourceType==="catalog") {
+      const initial=JSON.parse(fs.readFileSync(candidate,"utf8"));
+      const seed=validate(JSON.parse(fs.readFileSync(target,"utf8")),g);
+      for(const k of ["nodes","polygons"]) {
+        if (!isDeepStrictEqual(initial[k],seed[k]) || !isDeepStrictEqual(prev[k],seed[k]))
+          throw Error("최초 공개 자료 불일치");
+      }
+    }
+    fs.renameSync(candidate,target);
+    return result;
+  } finally {
+    if(fs.existsSync(candidate)) fs.unlinkSync(candidate);
   }
-  return new TextDecoder("utf-8",{fatal:true}).decode(Buffer.concat(parts));
 }
 if (require.main===module) {
-  readApproved().then(raw=>console.log(sync(raw,path.resolve(__dirname,"../data/catalog.json"))))
-    .catch(()=>{ console.error("Drive 자료 미연결 또는 검증 실패. 이전 자료 유지."); process.exitCode=1; });
+  try {
+    const [source,previous]=process.argv.slice(2);
+    const read=f=>new TextDecoder("utf-8",{fatal:true}).decode(fs.readFileSync(f));
+    const result=reconcile(read(source),read(previous),path.resolve(__dirname,"../data/catalog.json"));
+    if(process.env.GITHUB_OUTPUT)
+      fs.appendFileSync(process.env.GITHUB_OUTPUT,"changed="+result.changed+"\n");
+    console.log("Drive 확인",result.checkedAt,result.changed?"변경 감지":"변경 없음");
+  } catch {
+    console.error("공개 자료 확인 실패. 기존 배포 유지.");
+    process.exitCode=1;
+  }
 }
-module.exports={sync};
+module.exports={sync,reconcile};
