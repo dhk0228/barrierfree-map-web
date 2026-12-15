@@ -1210,7 +1210,7 @@ document.addEventListener("DOMContentLoaded", () => {
     sheet.inert = !open;
     sheet.setAttribute("aria-hidden", String(!open));
     const before=sheet.dataset.size!==size && explorer.hasAttribute("data-motion") &&
-      !mobile.matches && !reducedMotion.matches && rail[0].animate ? rail.map(el=>el.getBoundingClientRect()) : null;
+      !reducedMotion.matches && rail[0].animate ? rail.map(el=>el.getBoundingClientRect()) : null;
     sheet.dataset.size = size;
     moveRail(before);
     if (open) alignTab();
