@@ -3,12 +3,17 @@
   const isSites = document.body.dataset.source === "sites";
   const catalog = !isSites;
   async function readSnapshot() {
-    const read = async path => {
-      const response = await fetch(new URL(path, document.baseURI), {cache:"no-cache", credentials:"omit"});
+    const read = async (path, version) => {
+      const url = new URL(path, document.baseURI);
+      if (version) url.searchParams.set("v", version);
+      const response = await fetch(url, {cache:"no-cache", credentials:"omit"});
       if (!response.ok) throw Error("지도 자료를 불러오지 못했습니다.");
       return response.json();
     };
-    const [raw, osm] = await Promise.all([read("./data/catalog.json"), read("./data/suwol-osm.json")]);
+    const {catalogVersion, graphVersion} = document.body.dataset;
+    const [raw, osm] = await Promise.all([
+      read("./data/catalog.json", catalogVersion), read("./data/suwol-osm.json", graphVersion)
+    ]);
     const graph = BFMRun.network(osm);
     const data = BFMPublic.validate(raw,graph);
     const info = document.getElementById("sync-info");

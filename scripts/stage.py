@@ -1,5 +1,6 @@
 """Build a clean Pages artifact from the public file allowlist."""
 from pathlib import Path
+import hashlib
 import shutil
 import sys
 
@@ -27,4 +28,21 @@ for name in FILES:
     dest = OUTPUT / name
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(src, dest)
+# Keep a previously opened map from mixing old JS with new data.
+def version(name):
+    return hashlib.sha256((OUTPUT / name).read_bytes()).hexdigest()[:16]
+
+
+entry = OUTPUT / "index.html"
+html = entry.read_text(encoding="utf-8")
+for name in FILES:
+    if name.endswith((".js", ".css")):
+        ref = "./" + name if name.startswith("vendor/") else name
+        if html.count(f'"{ref}"') != 1:
+            raise SystemExit(f"Unexpected asset reference: {ref}")
+        html = html.replace(f'"{ref}"', f'"{ref}?v={version(name)}"')
+html = html.replace('data-source="snapshot"', 'data-source="snapshot" '
+                    f'data-catalog-version="{version("data/catalog.json")}" '
+                    f'data-graph-version="{version("data/suwol-osm.json")}"')
+entry.write_text(html, encoding="utf-8")
 print(f"Staged {len(FILES)} public files.")
