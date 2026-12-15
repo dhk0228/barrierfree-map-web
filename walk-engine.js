@@ -26,17 +26,17 @@ const BFMRun = (() => {
     });
   }
   // Point-to-segment distance in the local tangent plane. For the Suwol extent only.
-  function distance(a,b,p) {
+  function projection(a,b,p) {
     const east = 111195 * Math.cos(p.lat*Math.PI/180);
     const x = (a[1]-p.lng)*east, y = (a[0]-p.lat)*111195;
     const dx = (b[1]-a[1])*east, dy = (b[0]-a[0])*111195;
     const t = Math.max(0, Math.min(1,-(x*dx+y*dy)/(dx*dx+dy*dy || 1)));
-    return Math.hypot(x+t*dx, y+t*dy);
+    return {gap:Math.hypot(x+t*dx, y+t*dy),t};
   }
 
   const meters = (a,b) => Math.hypot((a[0]-b[0])*111195,(a[1]-b[1])*91200);
   const isBlock = category => ["stairs","kerb","obstacle"].includes(category);
-  function network({points,segments,bbox}) {
+  function network({points,segments,bbox,barriers=[],landmarks=[],perimeters={}}) {
     const edges = new Map(), adj = new Map();
     for (const [way,a,b,kind] of segments) {
       const id = [way,...[a,b].sort()].join("-");
@@ -51,9 +51,9 @@ const BFMRun = (() => {
     }
     const contains = (lat,lng) => lng>=bbox[0] && lat>=bbox[1] && lng<=bbox[2] && lat<=bbox[3];
     const nearby = p => Array.from(edges.values(),e=>({
-      ...e, gap:distance(points[e.a],points[e.b],p)
+      ...e, gap:projection(points[e.a],points[e.b],p).gap
     })).filter(e=>e.gap<=12).sort((a,b)=>a.gap-b.gap);
-    return {points,edges,adj,contains,nearby,meters,touches};
+    return {barriers,landmarks,perimeters,points,edges,adj,contains,nearby,meters,touches};
   }
 
   function search(g,start,end,blocked) {
@@ -87,16 +87,64 @@ const BFMRun = (() => {
     }
     return null;
   }
+  // A projected endpoint splits its parent for this query only. Both pieces keep
+  // the parent's blocking ID, including when both locations share one segment.
+  function endpoints(graph,data,keys) {
+    const cuts=new Map(), gaps=[], ids=[];
+    const points=Object.create(graph.points), adj=new Map(graph.adj);
+    for (const key of keys) {
+      if (key.startsWith("osm:")) {
+        ids.push(key.slice(4)); gaps.push(null); continue;
+      }
+      const [lat,lng]=key.slice(4).split(",").map(Number);
+      const p=key.startsWith("pin:")?{lat,lng}:data.nodes.find(n=>String(n.id)===key);
+      if (!p) return {error:"장소를 다시 선택하세요."};
+      if (!graph.contains(p.lat,p.lng)) return {error:"수월·양정·중곡 지원 범위 밖입니다."};
+      if (p.accessNode) { ids.push(p.accessNode); gaps.push(null); continue; }
+      const origin=[p.lat,p.lng];
+      const boundary=graph.perimeters[p.ref];
+      if (boundary && points[boundary] && meters(origin,points[boundary])<150) {
+        ids.push(boundary); gaps.push(Math.round(meters(origin,points[boundary]))); continue;
+      }
+      let best;
+      for (const edge of graph.edges.values()) {
+        const a=points[edge.a], b=points[edge.b];
+        const {gap,t}=projection(a,b,p);
+        if (gap> (p.stop?25:40) || gap>=(best?.gap??Infinity)) continue;
+        const q=a.map((v,i)=>v+t*(b[i]-v));
+        if (graph.barriers.some(line=>touches(origin,q,line))) continue;
+        best={edge,gap,t,q};
+      }
+      if (!best) return {error:(ids.length?"도착":"출발")+" 지점 주변에 연결할 도로가 없습니다. 지도에서 가까운 도로를 선택하세요."};
+      const {edge,gap,t,q}=best;
+      gaps.push(Math.round(gap));
+      let id=t*edge.length<0.1?edge.a:(1-t)*edge.length<0.1?edge.b:null;
+      if (!id) {
+        id="cut:"+edge.id+":"+t.toFixed(7);
+        if (!points[id]) {
+          points[id]=q;
+          adj.set(id,[]);
+          if (!cuts.has(edge)) cuts.set(edge,[]);
+          cuts.get(edge).push({id,t});
+        }
+      }
+      ids.push(id);
+    }
+    for (const [edge,list] of cuts) {
+      const chain=[edge.a,...list.sort((a,b)=>a.t-b.t).map(v=>v.id),edge.b];
+      for (const v of [edge.a,edge.b]) adj.set(v,adj.get(v).filter(e=>e!==edge));
+      for(let i=1;i<chain.length;i++) {
+        const a=chain[i-1],b=chain[i],piece={...edge,a,b,length:meters(points[a],points[b])};
+        adj.get(a).push(piece); adj.get(b).push(piece);
+      }
+    }
+    return {ids,gaps,points,adj};
+  }
   function plan(g,data,start,end) {
-    const resolve = key => {
-      if (key.startsWith("osm:")) return key.slice(4);
-      const p=data.nodes.find(n=>String(n.id)===key);
-      if (p && !g.contains(p.lat,p.lng)) return "outside";
-      return p?.accessNode;
-    };
-    const a=resolve(start), b=resolve(end);
-    if ([a,b].includes("outside")) return {error:"수월동·양정동 보행망 범위 밖입니다."};
-    if (!g.adj.has(a) || !g.adj.has(b)) return {error:"출입구 또는 승차 지점 연결 미확인 · 지도에서 보행 지점을 직접 선택하세요."};
+    const query=endpoints(g,data,[start,end]);
+    if (query.error) return query;
+    const {ids:[a,b],gaps}=query;
+    if (!query.adj.has(a)||!query.adj.has(b)) return {error:"보행 지점을 다시 선택하세요."};
     if (a===b) return {error:"출발지와 도착지가 같습니다."};
     const blocked=new Map();
     const block=(id,name)=>blocked.set(id,[...(blocked.get(id)||[]),name]);
@@ -112,12 +160,12 @@ const BFMRun = (() => {
         if (touches(g.points[edge.a],g.points[edge.b],ring)) block(edge.id,zone.name);
       }
     }
-    const base=search(g,a,b,new Map());
+    const base=search(query,a,b,new Map());
     if (!base) return {error:"두 지점 사이에 연결된 보행망이 없습니다."};
-    const route=search(g,a,b,blocked);
+    const route=search(query,a,b,blocked);
     if (!route) return {error:"등록 위험 구간을 피하는 경로 없음"};
     const avoided=[...new Set(base.path.flatMap(e=>blocked.get(e.id)||[]))];
-    return {base,route,avoided};
+    return {base,route,avoided,gaps};
   }
   return {network,plan,meters,touches,isBlock};
 })();

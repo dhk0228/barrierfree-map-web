@@ -12,8 +12,9 @@ assert.equal(route([p]).route.meters,101);
 assert.equal(route().route.meters,76);
 assert.equal(route([{...p,category:"toilet"}]).route.meters,76);
 assert.match(route(graph.adj.get(a.slice(4)).map(e=>({...p,edgeId:e.id}))).error,/피하는 경로 없음/);
-assert.match(route([],[],"osm:9419729594").error,/연결된 보행망/);
-assert.match(route(data.nodes,[],"45001").error,/출입구/);
+assert.ok(route([],[],"osm:9419729594").route);
+assert.match(route([],[],"osm:2489019867").error,/연결된 보행망/);
+assert.ok(route(data.nodes,[],"45001").route);
 assert.match(route([{id:-1,lat:36,lng:127}],[],"-1").error,/범위 밖/);
 assert.match(route([],[],a).error,/같습니다/);
 const [y,x]=base.points[4], paths=[[x,y],[x+.00001,y],[x,y-.00001]];
@@ -21,3 +22,43 @@ assert.ok(ring(paths,graph));
 assert.ok(route([],[{paths,name:"경계"}]).route.meters>76);
 assert.throws(()=>ring([[x,y],[x+.001,y+.001],[x,y+.001],[x+.001,y]],graph));
 console.log("OSM", graph.adj.size,graph.edges.size,"76 → 101 → 76 m, barriers, disconnection, boundary OK");
+const pairs = [
+  ["1311","45002",460],["1331","45002",470],["1311","45001",176],
+  ["1311","45003",650],["1311","osm:2476484733",1654],
+  ["45002","osm:2476484733",2113],["45003","osm:2482385226",1199]
+];
+for(const [from,to,distance] of pairs) {
+  const trip=plan(graph,data,from,to);
+  assert.equal(trip.route.meters,distance);
+  assert.equal(plan(graph,data,to,from).route.meters,distance);
+}
+const original=plan(graph,data,"1311","45002");
+assert.deepEqual(original.gaps,[4,72]);
+const block={...p,edgeId:original.route.path.find(e=>e.kind==="path").id};
+const detour=plan(graph,{...data,nodes:[...data.nodes,block]},"1311","45002");
+assert.equal(detour.route.meters,668);
+assert(!detour.route.path.some(e=>e.id===block.edgeId));
+assert.equal(plan(graph,data,"1311","45002").route.meters,460);
+const segment=original.route.path[0];
+assert.match(plan(graph,{...data,nodes:[...data.nodes,{...block,edgeId:segment.id}]},"1311","45002").error,/피하는 경로 없음/);
+assert.equal(plan(graph,data,"1311","1331").route.path.length,1);
+let total=0;
+for(const x of data.nodes) for(const y of data.nodes) if(x.id<y.id) {
+  assert(plan(graph,data,String(x.id),String(y.id)).route);
+  total++;
+}
+console.log(total,"place pairs; boundary offsets, split edges, 460 → 668 → 460 m OK");
+
+const hazard={name:"구역 검사",paths:[[128.64455,34.89104],[128.64457,34.89104],
+  [128.64457,34.89106],[128.64455,34.89106]]};
+const bypass=plan(graph,{...data,polygons:[hazard]},"1311","45002");
+assert.equal(bypass.route.meters,668);
+assert.deepEqual(bypass.avoided,[hazard.name]);
+assert.match(plan(graph,{...data,nodes:[...data.nodes,{...block,edgeId:"obsolete"}]},"1311","45002").error,/다시 확인/);
+assert.equal(plan(graph,data,"pin:34.8913600,128.6421900","45002").route.meters,460);
+assert.equal(plan(graph,data,"pin:34.8913600,128.6421900","45002").route.path[0].id,segment.id);
+const tiny=network({bbox:[128,34,129,35],points:{a:[34.89,128.64],b:[34.891,128.64]},
+  segments:[["way","a","b","road"]],barriers:[[[34.89,128.6401],[34.891,128.6401]]]});
+assert.match(plan(tiny,{nodes:[],polygons:[]},"pin:34.8905,128.6402","osm:b").error,/연결할 도로/);
+assert.match(plan(tiny,{nodes:[],polygons:[]},"pin:34.8905,128.639","osm:b").error,/연결할 도로/);
+console.log("Junggok, polygon detour, stale ID, map projection, barrier and distance limits OK");
