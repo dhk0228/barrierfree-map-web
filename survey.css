@@ -135,3 +135,69 @@
   #survey-form p {margin:2px 0}
   #edge-preview {height:92px}
 }
+
+/* Shared control geometry and a quiet specular edge, independent of text. */
+.field-map {
+  --radius-surface:32px;
+  --radius:calc(var(--radius-surface) - 10px);
+  --rim:inset 0 1.5px 1px #ffffffed,inset 1px 0 1px #ffffff9c,
+        inset -1px -2px 3px #29473814, inset 0 -1px 1px #ffffffcb;
+}
+.field-map :is(.glass,.sheet-handle[aria-expanded="false"],.leaflet-control-zoom a:first-child,.leaflet-control-zoom a:last-child) {
+  border-radius:var(--pill);
+  box-shadow:var(--rim),0 4px 14px #182f411c,0 1px 3px #172b3612;
+}
+.field-map .sheet {box-shadow:var(--rim),var(--surface-shadow)}
+.field-map :is(.button,.tab,.sheet-handle) {border-radius:var(--pill)}
+.field-map .search-heading .filter-wrap .filter-select {
+  display:block; width:100%; min-width:0; padding:0 29px;
+  border:0; background:transparent; text-align:center; text-align-last:center;
+  border-radius:inherit; font-weight:700; line-height:1.25;
+}
+.field-map .filter-wrap svg {top:50%;left:10px;transform:translateY(-50%);width:16px}
+.field-map .filter-wrap::after {top:50%;right:13px;transform:translateY(-70%) rotate(45deg)}
+.field-map .filter-wrap {container-type:inline-size}
+@container (max-width:131px) {
+  .field-map .search-heading .filter-wrap .filter-select {padding-inline:18px;font-size:13px}
+  .field-map .filter-wrap svg {left:4px;width:13px}
+}
+@container (max-width:103px) {
+  .field-map .filter-wrap svg {display:none}
+  .field-map .search-heading .filter-wrap .filter-select {padding-inline:12px;font-size:12px}
+}
+@media (min-width:741px) {
+  .search-heading :is(.filter-wrap,.header-tools .button.glass) {justify-self:start;width:100%}
+}
+@media (max-width:740px) {
+  .field-map .filter-wrap::after {right:6px;width:5px;height:5px}
+  .field-map .search-heading {display:grid;grid-template-columns:minmax(92px,1fr) auto auto auto;gap:4px}
+  .field-map .search-heading :is(.tool-dock,.header-tools) {display:contents}
+  .field-map .search-heading .button.glass {padding-inline:6px;pointer-events:auto}
+  .field-map .search-heading #folded-slot {width:70px}
+  .explorer:has(#sidebar[data-size=open]) .search-heading {grid-template-columns:1fr auto auto;position:relative}
+  .explorer:has(#sidebar[data-size=open]) #folded-slot {position:absolute;right:0}
+}
+#walk-offset {font-size:13px;line-height:1.5;margin:8px 0}
+#walk-results .button-row {gap:8px}
+#public-route .button-row {gap:4px}
+#public-route .button-row .button {font-size:13px;padding-inline:5px}
+#map.pick-route {cursor:crosshair}
+@media (prefers-reduced-transparency:no-preference) and (prefers-reduced-motion:no-preference) and (forced-colors:none) and (prefers-contrast:no-preference) {
+  .field-map [data-lens]:not(.sheet-handle[aria-expanded="true"]) {
+    backdrop-filter:var(--lens) blur(3px) saturate(128%) !important;
+  }
+}
+@media (forced-colors:active),(prefers-contrast:more) {
+  .field-map :is(.glass,.sheet,.sheet-handle,.leaflet-control-zoom a) {
+    background:Canvas!important;color:CanvasText!important;border:1px solid CanvasText!important;
+    box-shadow:none!important;backdrop-filter:none!important;
+  }
+}
+
+#public-route:has(#walk-results:not([hidden])) > :is(#walk-near,.button-row,.button-row + .route-note,#walk-compare) {display:none}
+.walk-pair {margin-bottom:8px}
+#walk-results {word-break:keep-all;overflow-wrap:anywhere}
+@media (max-width:340px) {
+  .field-map .search-heading .button.glass {padding-inline:4px}
+  .field-map .search-heading #folded-slot {width:68px}
+}

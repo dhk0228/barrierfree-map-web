@@ -191,6 +191,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const explorer = document.querySelector(".explorer");
   const toggle = els.btn_sheet_toggle;
   const slots = { open: $("open-slot"), closed: $("folded-slot") };
+  const rail = [...document.querySelectorAll(".search-heading .filter-wrap,.header-tools .glass")];
+  let moving=[];
   const activate = (id) => {
     survey?.cancel();
     if (id !== "tab-route") walking?.leave();
@@ -435,7 +437,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function renderList() {
     const list = visiblePlaces();
-    $("result-heading").textContent = state.query ? "검색 결과" : catalog ? "수월동과 주변 장소" : dataSource.isSites ? "등록 장소" : "수월동 등록 장소";
+    $("result-heading").textContent = state.query ? "검색 결과" : catalog ? "수월·양정 주변 장소" : dataSource.isSites ? "등록 장소" : "수월동 등록 장소";
     $("result-count").textContent = state.dataLoaded ? list.length.toLocaleString("ko-KR") + "곳" : "";
     els.coord_list.innerHTML = list.map(node => {
       const name = text(node.name);
@@ -1182,15 +1184,35 @@ document.addEventListener("DOMContentLoaded", () => {
     toggle.style.height = rect.height + "px";
   }
 
+  function settleRail() {
+    moving.forEach(a=>a.cancel());
+    moving=[];
+  }
+  function moveRail(before) {
+    settleRail();
+    if (!before) return;
+    const after=rail.map(el=>el.getBoundingClientRect());
+    moving=rail.map((el,i)=>{
+      const from=before[i],to=after[i];
+      return el.animate([
+        {transform:"translate("+ (from.x-to.x)+"px,"+(from.y-to.y)+"px)",width:from.width+"px"},
+        {transform:"translate(0,0)",width:to.width+"px"}
+      ],{duration:360,easing:"cubic-bezier(.35,0,.15,1)"});
+    });
+  }
   function setSheetSize(size) {
     const sheet = els.sidebar;
     const open = size === "open";
+    if (!open) walking?.cancelPick();
     if (!open && sheet.contains(document.activeElement)) toggle.focus({preventScroll:true});
     toggle.setAttribute("aria-expanded", String(open));
     $("sheet-toggle-label").textContent = open ? "접기" : "펼치기";
     sheet.inert = !open;
     sheet.setAttribute("aria-hidden", String(!open));
+    const before=sheet.dataset.size!==size && explorer.hasAttribute("data-motion") &&
+      !mobile.matches && !reducedMotion.matches && rail[0].animate ? rail.map(el=>el.getBoundingClientRect()) : null;
     sheet.dataset.size = size;
+    moveRail(before);
     if (open) alignTab();
     placeToggle();
     syncOverlayPosition();
@@ -1211,7 +1233,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   const slotObserver = new ResizeObserver(refreshSlots);
   for (const element of [searchPanel, els.sidebar, ...Object.values(slots)]) slotObserver.observe(element);
-  window.addEventListener("resize", refreshSlots);
+  window.addEventListener("resize", ()=>{settleRail();refreshSlots();});
   document.fonts?.ready.then(refreshSlots);
   new ResizeObserver(alignTab).observe(document.querySelector(".tabs"));
   renderDataStatus();
@@ -1251,3 +1273,62 @@ document.addEventListener("DOMContentLoaded", () => {
     },
   }));
 });
+
+// A capsule's normal is the vector from its closest axial point. Only the
+// outer 8 CSS pixels refract. Keep text out of the filter's source entirely.
+function installMapLenses() {
+  if (!CSS.supports("backdrop-filter","url(#lens)") || !/Chrome\//.test(navigator.userAgent)) return;
+  const ns="http://www.w3.org/2000/svg";
+  const svg=document.createElementNS(ns,"svg");
+  svg.setAttribute("aria-hidden","true");
+  svg.style.cssText="position:absolute;width:0;height:0;pointer-events:none";
+  document.body.append(svg);
+  const cache=new Map();
+  let serial=0;
+  function lens(w,h) {
+    const key=w+"x"+h;
+    if(cache.has(key)) return cache.get(key);
+    const canvas=document.createElement("canvas");
+    canvas.width=w; canvas.height=h;
+    const ctx=canvas.getContext("2d"), image=ctx.createImageData(w,h), r=h/2;
+    for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
+      const dx=x+.5-Math.max(r,Math.min(w-r,x+.5)),dy=y+.5-r;
+      const d=Math.hypot(dx,dy),depth=Math.min(1,Math.max(0,(r-d)/8));
+      const bend=-120*Math.pow(1-depth,2)/(d||1);
+      image.data.set([128+dx*bend,128+dy*bend,128,255],4*(y*w+x));
+    }
+    ctx.putImageData(image,0,0);
+    const filter=document.createElementNS(ns,"filter");
+    filter.id="rim-"+(++serial);
+    filter.setAttribute("color-interpolation-filters","sRGB");
+    const add=(tag,attrs)=>{
+      const el=document.createElementNS(ns,tag);
+      for(const [k,v] of Object.entries(attrs)) el.setAttribute(k,v);
+      filter.append(el);
+    };
+    for(const [k,v] of Object.entries({x:0,y:0,width:"100%",height:"100%"})) filter.setAttribute(k,v);
+    add("feImage",{href:canvas.toDataURL(),width:"100%",height:"100%",preserveAspectRatio:"none",result:"bend"});
+    add("feDisplacementMap",{in:"SourceGraphic",in2:"bend",scale:12,xChannelSelector:"R",yChannelSelector:"G"});
+    svg.append(filter);
+    cache.set(key,filter);
+    return filter;
+  }
+  const controls=[...document.querySelectorAll(".glass,.sheet-handle,.leaflet-control-zoom a")];
+  let timer;
+  function update(){
+    const used=new Set();
+    for(const el of controls) {
+      const w=el.offsetWidth,h=el.offsetHeight;
+      if(!w||!h||h>w) continue;
+      const f=lens(w,h);
+      used.add(f);
+      el.style.setProperty("--lens","url(#"+f.id+")");
+      el.dataset.lens="";
+    }
+    for(const [key,f] of cache) if(!used.has(f)){f.remove();cache.delete(key);}
+  }
+  const resize=new ResizeObserver(()=>{clearTimeout(timer);timer=setTimeout(update,130);});
+  controls.forEach(el=>resize.observe(el));
+  update();
+}
+document.addEventListener("DOMContentLoaded",installMapLenses);

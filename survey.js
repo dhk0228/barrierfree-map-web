@@ -187,7 +187,7 @@ window.LocalSurvey = (() => {
       edgeSelect.replaceChildren(new Option("구간 미지정 · 차단하지 않음",""));
       if ($("edge-box").hidden) return;
       for (const [i,e] of graph().nearby(point).entries()) {
-        const type=e.kind==="sidewalk"?"보도":"횡단보도";
+        const type=({sidewalk:"보도",crossing:"횡단보도",road:"일반도로",path:"보행로"})[e.kind];
         edgeSelect.add(new Option((i+1)+". "+type+" · 핀에서 "+e.gap.toFixed(1)+"m · "+e.length.toFixed(0)+"m 구간",e.id));
       }
       if (editing?.edgeId && point.lat===editing.lat && point.lng===editing.lng && graph().edges.has(editing.edgeId))

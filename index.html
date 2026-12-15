@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light" />
-    <title>배리어 프리 맵 v4.6 · 수월동 보행 지도</title>
+    <title>배리어 프리 맵 v4.7 · 수월·양정·중곡 보행 지도</title>
     <link rel="icon" href="./assets/icons/pin.svg" />
     <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" />
     <link rel="stylesheet" href="tokens.css" />
@@ -16,7 +16,7 @@
       <div class="explorer">
         <header id="search-panel" class="search-panel">
           <form id="place-search" class="search-row glass" role="search" aria-label="등록 장소 검색">
-            <div class="brand"><h1 aria-label="거제 수월동 배리어 프리 맵">BFM</h1><span id="preview-label" hidden>컴에듀웹프로젝트</span></div>
+            <div class="brand"><h1 aria-label="거제 수월·양정·중곡 배리어 프리 맵">BFM</h1><span id="preview-label" hidden>컴에듀웹프로젝트</span></div>
             <input id="global-search" class="input-field" type="search" name="place" aria-label="등록 장소 이름" placeholder="지역 검색" autocomplete="off" />
             <button id="btn-global-search" class="button button-primary" type="submit" aria-label="검색">
               <img src="assets/icons/search.svg" alt="" />
@@ -89,10 +89,11 @@
                   <button id="walk-swap" type="button" class="icon-button" aria-label="출발지와 도착지 바꾸기" title="출발지와 도착지 바꾸기">⇅</button>
                 </div>
                 <div class="button-row">
+                  <button id="walk-location" class="button button-secondary">내 위치 출발</button>
                   <button id="pick-start" class="button button-secondary">지도에서 출발</button>
                   <button id="pick-end" class="button button-secondary">지도에서 도착</button>
                 </div>
-                <p class="route-note">녹색 보행 지점을 선택하세요. 학교·정류소의 출입 연결은 조사 전입니다. 등록된 구간 장애물과 위험 구역을 피합니다.</p>
+                <p class="route-note">수월·양정·중곡 주변 도로까지 계산합니다. 출입구와 보도, 횡단 가능 여부는 확인되지 않았습니다.</p>
                 <button class="button button-primary" id="walk-compare" type="button">우회 경로 찾기</button>
                 <p id="walk-status" role="status"></p>
                 <section id="walk-results" tabindex="-1" hidden aria-labelledby="walk-heading">
@@ -101,9 +102,14 @@
                   <div class="walk-length"><strong id="walk-distance"></strong><span id="walk-diff"></span></div>
                   <p id="walk-reasons"></p>
                   <p id="walk-segments"></p>
+                  <p id="walk-offset"></p>
+                  <div class="button-row">
+                    <button class="button button-secondary" id="walk-edit">지점 변경</button>
+                    <button class="button button-secondary" id="walk-fit">경로 전체 보기</button>
+                  </div>
                 </section>
-                <button id="walk-near" class="button button-secondary">제산초 정류소 인근 보도 두 지점 선택</button>
-                <p class="route-note">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap 기여자</a> · <a href="./data/suwol-osm.json">보행망 자료</a> · ODbL 1.0 · 2026-12-13</p>
+                <button id="walk-near" class="button button-secondary">두산위브APT 1311 → 수월중학교</button>
+                <p class="route-note">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap 기여자</a> · <a href="./data/suwol-osm.json">보행망 자료</a> · ODbL 1.0 · 2026-12-16</p>
               </div>
               <div data-operator-only>
               <h2 class="plain-heading">이동 경로 확인</h2>
