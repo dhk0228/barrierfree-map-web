@@ -89,25 +89,18 @@
 .field-map {
   --radius-surface:32px;
   --radius:calc(var(--radius-surface) - 10px);
-  /* Grazing light at the upper left, faint refraction on the opposite edge. */
-  --rim:inset 1px 1px 1px #f6ffff52,inset -1px -1px 2px #193f4814;
   --glass-shadow:0 2px 6px #172e3a14;
 }
 .field-map :is(.glass,.sheet-handle[aria-expanded="false"],.leaflet-control-zoom a:first-child,.leaflet-control-zoom a:last-child) {
   border-radius:var(--pill);
-  box-shadow:var(--rim),var(--glass-shadow);
+  box-shadow:var(--glass-shadow);
 }
 .field-map .sheet {
   border-color:var(--glass-edge,var(--border));
-  box-shadow:var(--rim),0 5px 18px #142f3d14;
+  box-shadow:0 5px 18px #142f3d14;
 }
 .field-map :is(.button,.tab,.sheet-handle) {border-radius:var(--pill)}
 #map.pick-route {cursor:crosshair}
-@media (prefers-reduced-transparency:no-preference) and (prefers-reduced-motion:no-preference) and (forced-colors:none) and (prefers-contrast:no-preference) {
-  .field-map [data-lens]:not(.sheet-handle[aria-expanded="true"]) {
-    backdrop-filter:var(--lens) var(--lens-blur,blur(3px) saturate(128%)) !important;
-  }
-}
 @media (forced-colors:active),(prefers-contrast:more) {
   .field-map :is(.glass,.sheet,.sheet-handle,.leaflet-control-zoom a) {
     background:Canvas!important;color:CanvasText!important;border:1px solid CanvasText!important;
@@ -198,17 +191,12 @@
 }
 
 /* Keep the map visible through the shell. Only the content needs a paper surface. */
-.field-map :is(.search-panel,.sheet-handle,.map-actions,.leaflet-control-zoom) {
-  --lens-blur:blur(5px) saturate(112%);
-}
 .field-map :is(.search-panel,.sheet-handle) {--muted:#354459}
 .field-map .search-panel .brand h1 {color:var(--primary-dark)}
 .field-map {
   --face:rgb(255 255 255 / .95);
   --edge-light:1px solid #263d4624;
-  /* One frosted sheet below all cards. Keep bright edges out of the text area. */
-  --card-face:linear-gradient(145deg, #ffffffed, #f9fcffda 44%, #f5fbf8d1);
-  --card-edge:linear-gradient(128deg, #ffffff9e, #425f681c 45%, #ffffff57);
+  --card-face:rgb(251 253 252 / .86);
   --well:#f7f9f9;
 }
 .field-map .sheet-heading {
@@ -221,33 +209,18 @@
   border-radius:var(--pill);
   border:1px solid var(--glass-edge,var(--border));
   background:var(--glass,var(--paper));
-  box-shadow:var(--rim),var(--glass-shadow);
+  box-shadow:var(--glass-shadow);
   color:var(--ink);
 }
 .field-map .tabs {gap:2px;padding:3px;flex-wrap:nowrap;background:var(--tab-glass,var(--paper))}
 .field-map .tabs .tab {padding-inline:2px;color:#354762}
 .field-map .tabs [data-tab="tab-zone"] {flex-grow:1.25}
 .field-map .tabs .tab.active {color:var(--accent-ink)}
-/* The sliding lens sits behind the label so text stays fully opaque. */
-@media (prefers-reduced-transparency:no-preference) and (prefers-contrast:no-preference) and (forced-colors:none) {
-  .field-map:not(.high-contrast) .tabs::before {
-    background:
-      radial-gradient(ellipse 40% 16% at 32% 8%, #fffffff0, transparent 96%),
-      radial-gradient(ellipse 44% 17% at 68% 94%, #f1ffbce6, transparent 95%),
-      radial-gradient(ellipse 68% 65%, transparent 53%, #92ed2266 80%, #6bc71399),
-      linear-gradient(155deg, #c4ff6880, #86ed2354 47%, #abff3c80);
-    box-shadow:inset 0 0 0 1px #5f9a1880,
-               inset 1px 2px 2px #f6ffd9bf,
-               inset -1px -2px 3px #58931059;
-    -webkit-backdrop-filter:saturate(180%) contrast(108%);
-    backdrop-filter:saturate(180%) contrast(108%);
-  }
-}
 .field-map .tabs .tab:not(.active):hover,.field-map .sheet-handle[aria-expanded="true"]:hover {background:#ffffffa8}
 .field-map .tabs .tab:focus-visible {outline-offset:-3px}
 
 .sheet :is(.item-card,.selected-place,.card,.catalog-note,#local-zones),#public-route {
-  background:var(--card-face) padding-box,var(--card-edge) border-box;
+  background:var(--card-face);
   border:1px solid transparent;
   border-radius:var(--radius);
   padding:12px;
@@ -266,7 +239,7 @@
 .sheet .place-body {border-radius:calc(var(--radius) - 5px);padding-inline:9px}
 .sheet .place-body:hover {background:#eaf8d995}
 .sheet .facility-type,.sheet .stat-tile {
-  background:linear-gradient(150deg,#f6fbeecc,#e6f2e8a6);
+  background:rgb(234 244 230 / .70);
   border:1px solid #64884a1a;
 }
 .sheet .stat-tile {border-radius:14px;padding:10px}
@@ -396,4 +369,73 @@
   .field-map .tabs .tab.active {color:HighlightText;forced-color-adjust:none}
   .sheet .button:disabled {color:GrayText!important}
   .sheet .button-danger {border-style:dashed!important}
+}
+
+/* Backdrop layers are siblings of their content. A nested backdrop-filter
+   on the parent would hide the map from the moving indicator and cards. */
+@media (prefers-reduced-transparency:no-preference) and (prefers-reduced-motion:no-preference) and (forced-colors:none) and (prefers-contrast:no-preference) {
+  .field-map:not(.high-contrast) [data-lens]:not([data-glass-layer]) {
+    backdrop-filter:blur(1px) var(--lens);
+  }
+  .field-map:not(.high-contrast) .sheet[data-glass-layer] {
+    --face:rgb(255 255 255 / .68);
+    --well:rgb(240 246 246 / .65);
+  }
+  .field-map:not(.high-contrast) .sheet .button-primary[data-lens]:enabled:not(:hover) {
+    background:color-mix(in srgb, var(--primary) 94%, transparent);
+  }
+  .field-map:not(.high-contrast) .sheet .button-danger[data-lens]:enabled {
+    background:rgb(255 245 246 / .82);
+  }
+  .field-map:not(.high-contrast) [data-lens="content"]:not([data-glass-layer]) {
+    backdrop-filter:var(--lens);
+  }
+  .field-map:not(.high-contrast) [data-glass-layer][data-lens] {
+    isolation:isolate;
+    background:transparent!important;
+    backdrop-filter:none;
+    -webkit-backdrop-filter:none;
+  }
+  .field-map [data-glass-layer]:not(.sheet) {
+    position:relative;
+  }
+  .field-map .sheet[data-lens][data-size="open"] {clip-path:none}
+  .field-map .explorer[data-motion] .sheet[data-lens] {transition:opacity 180ms ease 70ms}
+  .field-map .explorer[data-motion] .sheet[data-lens][data-size="closed"] {
+    transition:opacity 140ms ease 140ms, visibility 0s 280ms;
+  }
+  @media (min-width:741px) {
+    .field-map .sheet[data-lens] {position:relative}
+  }
+  .field-map:not(.high-contrast) [data-glass-layer]::after {
+    content:"";
+    position:absolute;
+    z-index:-1;
+    inset:-1px;
+    border-radius:inherit;
+    pointer-events:none;
+    background:var(--card-face);
+    backdrop-filter:var(--lens);
+  }
+  .field-map:not(.high-contrast) .sheet[data-lens]::after {
+    background:var(--sheet-paper);
+    backdrop-filter:blur(5px) var(--lens);
+  }
+  .field-map:not(.high-contrast) .search-row[data-lens]::after {
+    background:var(--glass);
+    backdrop-filter:blur(1px) var(--lens);
+  }
+  .field-map:not(.high-contrast) .tabs[data-lens]::after {
+    background:var(--tab-glass);
+    backdrop-filter:blur(1px) var(--lens);
+  }
+  .field-map:not(.high-contrast) .tabs[data-lens]::before {
+    background:color-mix(in srgb, var(--accent) 54%, transparent);
+    backdrop-filter:var(--selection-lens,none);
+  }
+  .field-map:not(.high-contrast) .item-card.selected[data-lens]::after {background:var(--selected)}
+  .field-map:not(.high-contrast) .search-row[data-lens] .button-primary,
+  .field-map:not(.high-contrast) .filter-wrap[data-lens]:has(option:checked:not([value="all"])) {
+    background:color-mix(in srgb, var(--accent) 68%, transparent);
+  }
 }

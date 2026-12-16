@@ -94,6 +94,7 @@ document.addEventListener("DOMContentLoaded", () => {
     dataRequest: 0,
   };
   const mobile = matchMedia("(max-width: 740px)");
+  let reveal;
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const dataSource = BFMDataSource;
   const { catalog } = dataSource;
@@ -1212,6 +1213,17 @@ document.addEventListener("DOMContentLoaded", () => {
     const before=sheet.dataset.size!==size && explorer.hasAttribute("data-motion") &&
       !reducedMotion.matches && rail[0].animate ? rail.map(el=>el.getBoundingClientRect()) : null;
     sheet.dataset.size = size;
+    // A persistent clip-path creates a backdrop root and blocks the map.
+    // Clip only during the reveal, then restore the unfiltered parent.
+    reveal?.cancel();
+    if (before && sheet.hasAttribute("data-glass-layer")) {
+      const clips = ["inset(6px 6px calc(100% - 50px) calc(100% - 66px) round 24px)",
+                     "inset(-26px round var(--radius-surface))"];
+      reveal = sheet.animate({ clipPath:open ? clips : clips.reverse() }, {
+        duration:open ? 290 : 280, delay:open ? 70 : 0, fill:"backwards",
+        easing:getComputedStyle(sheet).getPropertyValue("--ease-standard").trim()
+      });
+    }
     moveRail(before);
     if (open) alignTab();
     placeToggle();
@@ -1274,61 +1286,176 @@ document.addEventListener("DOMContentLoaded", () => {
   }));
 });
 
-// A capsule's normal is the vector from its closest axial point. Only the
-// outer 8 CSS pixels refract. Keep text out of the filter's source entirely.
-function installMapLenses() {
-  if (!CSS.supports("backdrop-filter","url(#lens)") || !/Chrome\//.test(navigator.userAgent)) return;
-  const ns="http://www.w3.org/2000/svg";
-  const svg=document.createElementNS(ns,"svg");
-  svg.setAttribute("aria-hidden","true");
-  svg.style.cssText="position:absolute;width:0;height:0;pointer-events:none";
-  document.body.append(svg);
-  const cache=new Map();
-  let serial=0;
-  function lens(w,h) {
-    const key=w+"x"+h;
-    if(cache.has(key)) return cache.get(key);
-    const canvas=document.createElement("canvas");
-    canvas.width=w; canvas.height=h;
-    const ctx=canvas.getContext("2d"), image=ctx.createImageData(w,h), r=h/2;
-    for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
-      const dx=x+.5-Math.max(r,Math.min(w-r,x+.5)),dy=y+.5-r;
-      const d=Math.hypot(dx,dy),depth=Math.min(1,Math.max(0,(r-d)/8));
-      const bend=-120*Math.pow(1-depth,2)/(d||1);
-      image.data.set([128+dx*bend,128+dy*bend,128,255],4*(y*w+x));
+// Single air-to-glass refraction, convex squircle and a separate rim light.
+// Model: https://kube.io/blog/liquid-glass-css-svg/ (CSS pixel dimensions).
+function glassProfile(bezel, thickness) {
+  const samples = 127;
+  const shift = new Float32Array(samples);
+  const slopeSin = new Float32Array(samples);
+  let maximum = 0;
+  for (let i = 0; i < samples; i++) {
+    const x = 1 - i / (samples - 1);
+    const height = Math.pow(1 - x ** 4, .25);
+    // Analytic derivative x³/height³; atan2 also covers the vertical edge.
+    const incidence = Math.atan2(x ** 3, height ** 3);
+    slopeSin[i] = Math.sin(incidence);
+    const transmitted = Math.asin(slopeSin[i] / 1.5);
+    shift[i] = (thickness + bezel * height) * Math.tan(incidence - transmitted);
+    maximum = Math.max(maximum, shift[i]);
+  }
+  return { shift, slopeSin, maximum };
+}
+
+function glassMaps(w, h, radius, material) {
+  const bezel = Math.min(radius, material.bevel);
+  const profile = glassProfile(bezel, material.thickness);
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  const bend = ctx.createImageData(w, h);
+  const light = ctx.createImageData(w, h);
+  const lx = Math.cos(-Math.PI / 3), ly = Math.sin(-Math.PI / 3);
+  const cx = w / 2, cy = h / 2;
+  // Vector from the nearest point on the inset rectangle. This handles
+  // circles, pills, and tall panels without stretching corner normals.
+  for (let y = 0; y < h; y++) {
+    const v = y + .5 - cy;
+    const dy = Math.sign(v) * Math.max(0, Math.abs(v) - cy + radius);
+    for (let x = 0; x < w; x++) {
+      const k = (y * w + x) * 4;
+      bend.data[k] = bend.data[k+1] = bend.data[k+2] = 128;
+      bend.data[k+3] = 255;
+      const u = x + .5 - cx;
+      const dx = Math.sign(u) * Math.max(0, Math.abs(u) - cx + radius);
+      if (Math.abs(dx) + Math.abs(dy) <= radius - bezel) continue;
+      const d = Math.hypot(dx, dy);
+      const depth = radius - d;
+      if (!d || depth < 0 || depth >= bezel) continue;
+      const i = Math.round(depth / bezel * (profile.shift.length - 1));
+      const nx = dx / d, ny = dy / d;
+      const magnitude = 127 * profile.shift[i] / profile.maximum;
+      bend.data[k] = 128 - nx * magnitude;
+      bend.data[k+1] = 128 - ny * magnitude;
+      const dot = nx * lx + ny * ly;
+      const highlight = Math.pow(Math.abs(dot), 3) * profile.slopeSin[i] ** 2;
+      light.data[k] = light.data[k+1] = light.data[k+2] = 255;
+      light.data[k+3] = 255 * material.shine * highlight * (dot > 0 ? 1 : .55);
     }
-    ctx.putImageData(image,0,0);
-    const filter=document.createElementNS(ns,"filter");
-    filter.id="rim-"+(++serial);
-    filter.setAttribute("color-interpolation-filters","sRGB");
-    const add=(tag,attrs)=>{
-      const el=document.createElementNS(ns,tag);
-      for(const [k,v] of Object.entries(attrs)) el.setAttribute(k,v);
+  }
+  function encode(image) {
+    ctx.putImageData(image, 0, 0);
+    return canvas.toDataURL();
+  }
+  return { bend: encode(bend), light: encode(light), scale: profile.maximum * material.strength };
+}
+
+function installMapLenses() {
+  if (!CSS.supports("backdrop-filter", "url(#lens)") || !/Chrome\//.test(navigator.userAgent)) return;
+  const enabled = matchMedia("(prefers-reduced-transparency:no-preference) and (prefers-reduced-motion:no-preference) and (forced-colors:none) and (prefers-contrast:no-preference)");
+  const materials = {
+    toolbar: { bevel: 9, thickness: 10, strength: .7, shine: .20, rimSaturation: 4 },
+    indicator: { bevel: 9, thickness: 10, strength: 1, shine: .40, rimSaturation: 7 },
+    panel: { bevel: 12, thickness: 12, strength: .85, shine: .24, rimSaturation: 6 },
+    content: { bevel: 6, thickness: 6, strength: .55, shine: .14, rimSaturation: 2 }
+  };
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("aria-hidden", "true");
+  svg.style.cssText = "position:absolute;width:0;height:0;pointer-events:none";
+  document.body.append(svg);
+  const cache = new Map();
+  let serial = 0;
+  function filterFor(w, h, radius, kind) {
+    const key = [w,h,radius,kind].join("/");
+    if (cache.has(key)) return cache.get(key);
+    const maps = glassMaps(w, h, radius, materials[kind]);
+    const filter = document.createElementNS(ns, "filter");
+    filter.id = "bfm-glass-" + (++serial);
+    filter.setAttribute("color-interpolation-filters", "sRGB");
+    const size = { x:0, y:0, width:"100%", height:"100%" };
+    for (const [k,v] of Object.entries(size)) filter.setAttribute(k,v);
+    function add(tag, attrs) {
+      const el = document.createElementNS(ns, tag);
+      for (const [k,v] of Object.entries(attrs)) el.setAttribute(k,v);
       filter.append(el);
-    };
-    for(const [k,v] of Object.entries({x:0,y:0,width:"100%",height:"100%"})) filter.setAttribute(k,v);
-    add("feImage",{href:canvas.toDataURL(),width:"100%",height:"100%",preserveAspectRatio:"none",result:"bend"});
-    add("feDisplacementMap",{in:"SourceGraphic",in2:"bend",scale:12,xChannelSelector:"R",yChannelSelector:"G"});
+    }
+    // Percentage feImage dimensions resolve against the SVG viewport in
+    // Chromium. Give both maps the measured CSS pixel size explicitly.
+    const image = { x:0, y:0, width:w, height:h, preserveAspectRatio:"none" };
+    add("feImage", { ...image, href:maps.bend, result:"offsets" });
+    add("feDisplacementMap", { in:"SourceGraphic", in2:"offsets", scale:maps.scale,
+      xChannelSelector:"R", yChannelSelector:"G", result:"refracted" });
+    add("feImage", { ...image, href:maps.light, result:"reflection" });
+    // Saturate just the light-facing rim, never the entire map or its labels.
+    add("feColorMatrix", { in:"refracted", type:"saturate", values:materials[kind].rimSaturation, result:"color" });
+    add("feComposite", { in:"color", in2:"reflection", operator:"in", result:"rim" });
+    add("feBlend", { in:"rim", in2:"refracted", mode:"normal", result:"lit" });
+    add("feBlend", { in:"reflection", in2:"lit", mode:"normal" });
     svg.append(filter);
     cache.set(key,filter);
     return filter;
   }
-  const controls=[...document.querySelectorAll(".glass,.tabs,.sheet-handle,.leaflet-control-zoom a")];
+
+  const rail = document.querySelector(".tabs");
+  const sheet = document.querySelector(".sheet");
+  const layers = ".sheet,.tabs,.search-row,.item-card,.selected-place,.card,.catalog-note,#local-zones,#public-route";
+  const selector = [
+    ".glass", ".tabs", ".sheet", ".sheet-handle", ".leaflet-control-zoom a", "#btn-global-search",
+    ".sheet :is(.item-card,.selected-place,.card,.catalog-note,#local-zones,#public-route,.stat-tile,.facility-type)",
+    ".sheet :is(.button,.icon-button,.walk-pair label,#zone-title)"
+  ].join(",");
   let timer;
-  function update(){
-    const used=new Set();
-    for(const el of controls) {
-      const w=el.offsetWidth,h=el.offsetHeight;
-      if(!w||!h||h>w) continue;
-      const f=lens(w,h);
+  function refresh() {
+    const used = new Set();
+    const previous = new Set(document.querySelectorAll("[data-lens]"));
+    function bind(target, box, kind, property) {
+      const w = box.offsetWidth, h = box.offsetHeight;
+      if (!w || !h || w * h > 2000000) return;
+      const radius = Math.min(w/2, h/2, parseFloat(getComputedStyle(box).borderTopLeftRadius));
+      if (!(radius > 0)) return;
+      const f = filterFor(w,h,radius,kind);
       used.add(f);
-      el.style.setProperty("--lens","url(#"+f.id+")");
-      el.dataset.lens="";
+      previous.delete(target);
+      if (property === "--lens") {
+        if (target.dataset.lens !== kind) target.dataset.lens = kind;
+        if (!target.hasAttribute("data-glass-layer") && target.matches(layers)) target.dataset.glassLayer = "";
+      }
+      const ref = "url(#" + f.id + ")";
+      if (target.style.getPropertyValue(property) !== ref) target.style.setProperty(property, ref);
     }
-    for(const [key,f] of cache) if(!used.has(f)){f.remove();cache.delete(key);}
+    if (enabled.matches && !document.body.classList.contains("high-contrast")) {
+      for (const el of document.querySelectorAll(selector)) {
+        const kind = el === sheet ? "panel" : sheet.contains(el) && el !== rail ? "content" : "toolbar";
+        bind(el,el,kind,"--lens");
+      }
+      const active = rail.querySelector(".tab.active");
+      if (active) bind(rail,active,"indicator","--selection-lens");
+    }
+    for (const el of previous) {
+      delete el.dataset.lens;
+      delete el.dataset.glassLayer;
+      el.style.removeProperty("--lens");
+      el.style.removeProperty("--selection-lens");
+    }
+    for (const [key,f] of cache) {
+      if (!used.has(f)) { f.remove(); cache.delete(key); }
+    }
   }
-  const resize=new ResizeObserver(()=>{clearTimeout(timer);timer=setTimeout(update,130);});
-  controls.forEach(el=>resize.observe(el));
-  update();
+  // Observe inserted cards and final sizes, never rebuild maps per animation frame.
+  const resize = new ResizeObserver(() => {
+    clearTimeout(timer);
+    timer = setTimeout(refresh, 100);
+  });
+  function observeControls() {
+    resize.disconnect();
+    document.querySelectorAll(selector).forEach(el => resize.observe(el));
+  }
+  new MutationObserver(observeControls).observe(sheet, { childList:true, subtree:true });
+  new MutationObserver(refresh).observe(rail, { subtree:true, attributes:true, attributeFilter:["class"] });
+  new MutationObserver(refresh).observe(document.body, { attributes:true, attributeFilter:["class"] });
+  enabled.addEventListener("change", refresh);
+  observeControls();
+  refresh();
 }
-document.addEventListener("DOMContentLoaded",installMapLenses);
+document.addEventListener("DOMContentLoaded", installMapLenses);
