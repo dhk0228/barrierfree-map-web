@@ -99,7 +99,7 @@ p { margin: 0; }
       --sheet-paper: rgb(246 250 249 / .26);
       --sheet-blur: blur(9px) saturate(112%);
       --toolbar-glass: rgb(252 254 255 / .30);
-      --glass-edge: rgb(255 255 255 / .96);
+      --glass-edge: rgb(28 54 66 / .09);
       --blur: blur(18px) saturate(135%);
     }
   }

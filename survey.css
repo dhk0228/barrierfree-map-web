@@ -89,14 +89,18 @@
 .field-map {
   --radius-surface:32px;
   --radius:calc(var(--radius-surface) - 10px);
-  --rim:inset 0 1.5px 1px #ffffffed,inset 1px 0 1px #ffffff9c,
-        inset -1px -2px 3px #29473814, inset 0 -1px 1px #ffffffcb;
+  /* Grazing light at the upper left, faint refraction on the opposite edge. */
+  --rim:inset 1px 1px 1px #f6ffff52,inset -1px -1px 2px #193f4814;
+  --glass-shadow:0 2px 6px #172e3a14;
 }
 .field-map :is(.glass,.sheet-handle[aria-expanded="false"],.leaflet-control-zoom a:first-child,.leaflet-control-zoom a:last-child) {
   border-radius:var(--pill);
-  box-shadow:var(--rim),0 4px 14px #182f411c,0 1px 3px #172b3612;
+  box-shadow:var(--rim),var(--glass-shadow);
 }
-.field-map .sheet {box-shadow:var(--rim),var(--surface-shadow)}
+.field-map .sheet {
+  border-color:var(--glass-edge,var(--border));
+  box-shadow:var(--rim),0 5px 18px #142f3d14;
+}
 .field-map :is(.button,.tab,.sheet-handle) {border-radius:var(--pill)}
 #map.pick-route {cursor:crosshair}
 @media (prefers-reduced-transparency:no-preference) and (prefers-reduced-motion:no-preference) and (forced-colors:none) and (prefers-contrast:no-preference) {
@@ -216,7 +220,7 @@
   border-radius:var(--pill);
   border:1px solid var(--glass-edge,var(--border));
   background:var(--toolbar-glass,var(--paper));
-  box-shadow:var(--rim),0 2px 5px #19344914;
+  box-shadow:var(--rim),var(--glass-shadow);
   color:var(--ink);
 }
 .field-map .tabs {gap:2px;padding:3px;flex-wrap:nowrap;background:var(--glass,var(--paper))}
