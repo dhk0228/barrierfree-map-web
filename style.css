@@ -96,7 +96,9 @@ p { margin: 0; }
   @media (prefers-reduced-transparency: no-preference) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     .field-map:not(.high-contrast) {
       --glass: rgb(250 252 255 / .66);
-      --sheet-paper: linear-gradient(145deg, rgb(248 252 255 / .68), rgb(245 251 247 / .84));
+      --sheet-paper: rgb(246 250 249 / .26);
+      --sheet-blur: blur(9px) saturate(112%);
+      --toolbar-glass: rgb(252 254 255 / .30);
       --glass-edge: rgb(255 255 255 / .96);
       --blur: blur(18px) saturate(135%);
     }
@@ -213,8 +215,8 @@ textarea.input-field { resize: vertical; }
   height: 100dvh;
   overflow: hidden;
   background: var(--sheet-paper, var(--paper));
-  -webkit-backdrop-filter: var(--blur, none);
-  backdrop-filter: var(--blur, none);
+  -webkit-backdrop-filter: var(--sheet-blur, none);
+  backdrop-filter: var(--sheet-blur, none);
 }
 .explorer > .sheet[data-size="closed"] {
   visibility: hidden;
