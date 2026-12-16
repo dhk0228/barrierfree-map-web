@@ -36,4 +36,18 @@ for (const [w,h,r] of [[46,46,23],[70,44,22],[410,58,29],[370,460,32]]) {
   assert.ok(maps.light[top+3]>maps.light[bottom+3] && maps.light[bottom+3]>0);
   assert.equal(maps.light[3],0);
 }
-console.log("Glass profile, circle, pills, tall panel, displacement and light OK");
+// The pin is drawn before its 45-degree CSS rotation. The bottom-right
+// tip must refract even where a circular button would have no surface.
+for (const size of [26,36]) {
+  const pin = sandbox.glassMaps(size,size,size/2,{tip:3,bevel:6,thickness:5,strength:.85,shine:.52});
+  const at = (x,y) => (y*size+x)*4;
+  const tip = at(size-2,size-2);
+  assert.ok(pin.bend[tip]<128 && pin.bend[tip+1]<128);
+  assert.equal(pin.bend[at(1,1)],128);
+  assert.equal(pin.bend[at(size/2,size/2)+1],128);
+  const side = at(size-5,size/2+2);
+  assert.ok(pin.bend[side]<128);
+  assert.equal(pin.bend[side+1],128);
+  assert.ok(pin.light[at(size/2,0)+3]>pin.light[at(size/2,size-1)+3]);
+}
+console.log("Glass profile, circle, pills, pins, tall panel, displacement and light OK");

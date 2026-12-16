@@ -49,12 +49,30 @@
 #export-local { margin-top: 12px; }
 #map.picking { cursor: crosshair; }
 #map.picking .bfm-marker { pointer-events: none; }
-.survey-tip {
-  width: 32px; height: 42px;
-  pointer-events: none;
-  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 42'%3E%3Cpath fill='%23325905' stroke='white' stroke-width='2' d='M16 41 Q1 26 1 16 A15 15 0 1 1 31 16 Q31 26 16 41Z'/%3E%3Ccircle fill='%23ccff73' cx='16' cy='16' r='7'/%3E%3C/svg%3E");
+/* The same 36px drop is centered over the 32 × 42 Leaflet anchor. */
+.survey-tip {width:32px;height:42px;pointer-events:none}
+.survey-tip::before,.survey-tip::after {
+  content:"";
+  position:absolute;
+  box-sizing:border-box;
+  left:50%;
+  top:18px;
+  transform:translate(-50%,-50%) rotate(45deg);
 }
-#map > .survey-tip { position: absolute; z-index: 800; transform: translate(-50%,-100%); opacity: .82; }
+.survey-tip::before {
+  width:36px;height:36px;
+  border-radius:50% 50% 3px 50%;
+  background:var(--accent);
+  border:2px solid var(--primary-dark);
+  outline:1px solid var(--paper);
+}
+.survey-tip::after {
+  width:15px;height:15px;
+  border:2px solid var(--paper);
+  border-radius:50%;
+  background:var(--primary-dark);
+}
+#map > .survey-tip {position:absolute;z-index:800;transform:translate(-50%,-100%)}
 @media (max-height: 520px) {
   #pick { bottom: 22px; padding: 6px; width: min(320px,95vw); }
   #pick p { margin: 0; }
@@ -196,7 +214,7 @@
 .field-map {
   --face:rgb(255 255 255 / .95);
   --edge-light:1px solid #263d4624;
-  --card-face:rgb(251 253 252 / .86);
+  --card-face:rgb(251 253 252 / .94);
   --well:#f7f9f9;
 }
 .field-map .sheet-heading {
@@ -239,7 +257,7 @@
 .sheet .place-body {border-radius:calc(var(--radius) - 5px);padding-inline:9px}
 .sheet .place-body:hover {background:#eaf8d995}
 .sheet .facility-type,.sheet .stat-tile {
-  background:rgb(234 244 230 / .70);
+  background:rgb(234 244 230 / .88);
   border:1px solid #64884a1a;
 }
 .sheet .stat-tile {border-radius:14px;padding:10px}
@@ -374,18 +392,48 @@
 /* Backdrop layers are siblings of their content. A nested backdrop-filter
    on the parent would hide the map from the moving indicator and cards. */
 @media (prefers-reduced-transparency:no-preference) and (prefers-reduced-motion:no-preference) and (forced-colors:none) and (prefers-contrast:no-preference) {
+  .field-map:not(.high-contrast) .bfm-marker .drop {
+    background:rgb(246 254 255 / .56);
+    backdrop-filter:var(--pin-glass,blur(2px));
+  }
+  .field-map:not(.high-contrast) .dense-pins .bfm-marker .drop {
+    backdrop-filter:var(--small-pin-glass,blur(2px));
+  }
+  .field-map:not(.high-contrast) .selected-marker .drop,
+  .field-map:not(.high-contrast) .survey-tip::before {
+    background:color-mix(in srgb,var(--accent) 71%,transparent);
+    border-color:var(--primary-dark);
+  }
+  .field-map:not(.high-contrast) .selected-marker .drop {
+    outline:2px solid var(--focus);
+    outline-offset:1px;
+  }
+  .field-map:not(.high-contrast) .survey-tip::before {
+    backdrop-filter:var(--pin-glass,blur(2px));
+  }
+  .field-map:not(.high-contrast) .walk-point {
+    background:rgb(21 83 70 / .93);
+    backdrop-filter:var(--endpoint-glass,blur(2px));
+  }
+  .field-map:not(.high-contrast) .walk-end {
+    background:color-mix(in srgb,var(--accent) 86%,transparent);
+  }
+  .field-map:not(.high-contrast) .preview-pin {
+    background:rgb(250 254 255 / .78);
+    backdrop-filter:var(--preview-glass,blur(2px));
+  }
   .field-map:not(.high-contrast) [data-lens]:not([data-glass-layer]) {
-    backdrop-filter:blur(1px) var(--lens);
+    backdrop-filter:blur(3px) var(--lens);
   }
   .field-map:not(.high-contrast) .sheet[data-glass-layer] {
-    --face:rgb(255 255 255 / .68);
-    --well:rgb(240 246 246 / .65);
+    --face:rgb(255 255 255 / .89);
+    --well:rgb(240 246 246 / .90);
   }
   .field-map:not(.high-contrast) .sheet .button-primary[data-lens]:enabled:not(:hover) {
-    background:color-mix(in srgb, var(--primary) 94%, transparent);
+    background:color-mix(in srgb, var(--primary) 98%, transparent);
   }
   .field-map:not(.high-contrast) .sheet .button-danger[data-lens]:enabled {
-    background:rgb(255 245 246 / .82);
+    background:rgb(255 245 246 / .94);
   }
   .field-map:not(.high-contrast) [data-lens="content"]:not([data-glass-layer]) {
     backdrop-filter:var(--lens);
@@ -419,23 +467,23 @@
   }
   .field-map:not(.high-contrast) .sheet[data-lens]::after {
     background:var(--sheet-paper);
-    backdrop-filter:blur(5px) var(--lens);
+    backdrop-filter:blur(7px) var(--lens);
   }
   .field-map:not(.high-contrast) .search-row[data-lens]::after {
     background:var(--glass);
-    backdrop-filter:blur(1px) var(--lens);
+    backdrop-filter:blur(3px) var(--lens);
   }
   .field-map:not(.high-contrast) .tabs[data-lens]::after {
     background:var(--tab-glass);
     backdrop-filter:blur(1px) var(--lens);
   }
   .field-map:not(.high-contrast) .tabs[data-lens]::before {
-    background:color-mix(in srgb, var(--accent) 54%, transparent);
+    background:color-mix(in srgb, var(--accent) 73%, transparent);
     backdrop-filter:var(--selection-lens,none);
   }
   .field-map:not(.high-contrast) .item-card.selected[data-lens]::after {background:var(--selected)}
   .field-map:not(.high-contrast) .search-row[data-lens] .button-primary,
   .field-map:not(.high-contrast) .filter-wrap[data-lens]:has(option:checked:not([value="all"])) {
-    background:color-mix(in srgb, var(--accent) 68%, transparent);
+    background:color-mix(in srgb, var(--accent) 82%, transparent);
   }
 }

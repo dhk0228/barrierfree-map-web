@@ -95,10 +95,10 @@ p { margin: 0; }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   @media (prefers-reduced-transparency: no-preference) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     .field-map:not(.high-contrast) {
-      --tab-glass: rgb(250 252 255 / .54);
-      --sheet-paper: rgb(246 250 249 / .26);
+      --tab-glass: rgb(250 252 255 / .78);
+      --sheet-paper: rgb(246 250 249 / .62);
       --sheet-blur: blur(9px) saturate(112%);
-      --glass: rgb(252 254 255 / .30);
+      --glass: rgb(252 254 255 / .68);
       --glass-edge: rgb(28 54 66 / .09);
       --blur: blur(18px) saturate(135%);
     }
@@ -518,10 +518,10 @@ textarea.input-field { resize: vertical; }
   place-items: center;
   width: 36px;
   height: 36px;
-  border: 2px solid var(--ink);
+  border: 2px solid #244456;
   border-radius: 50% 50% 3px 50%;
   background: var(--paper);
-  box-shadow: 2px 2px 5px #14263845;
+  box-shadow: 1px 1px 3px #14263836;
   transform: rotate(45deg);
   font: 20px/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
 }

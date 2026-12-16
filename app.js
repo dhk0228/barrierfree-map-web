@@ -1315,22 +1315,37 @@ function glassMaps(w, h, radius, material) {
   const ctx = canvas.getContext("2d");
   const bend = ctx.createImageData(w, h);
   const light = ctx.createImageData(w, h);
-  const lx = Math.cos(-Math.PI / 3), ly = Math.sin(-Math.PI / 3);
+  // Leaflet drops rotate 45 degrees. Keep the light fixed in screen space.
+  const lightAngle = -Math.PI / 3 - (material.tip ? Math.PI / 4 : 0);
+  const lx = Math.cos(lightAngle), ly = Math.sin(lightAngle);
   const cx = w / 2, cy = h / 2;
   // Vector from the nearest point on the inset rectangle. This handles
   // circles, pills, and tall panels without stretching corner normals.
   for (let y = 0; y < h; y++) {
     const v = y + .5 - cy;
-    const dy = Math.sign(v) * Math.max(0, Math.abs(v) - cy + radius);
+    const rowDy = Math.sign(v) * Math.max(0, Math.abs(v) - cy + radius);
     for (let x = 0; x < w; x++) {
       const k = (y * w + x) * 4;
       bend.data[k] = bend.data[k+1] = bend.data[k+2] = 128;
       bend.data[k+3] = 255;
       const u = x + .5 - cx;
-      const dx = Math.sign(u) * Math.max(0, Math.abs(u) - cx + radius);
-      if (Math.abs(dx) + Math.abs(dy) <= radius - bezel) continue;
+      let dx = Math.sign(u) * Math.max(0, Math.abs(u) - cx + radius);
+      let dy = rowDy, edgeRadius = radius, sideDepth;
+      // The lower-right quadrant becomes the tip after rotation. Its two
+      // straight sides meet at a 3px arc, unlike the other three corners.
+      if (material.tip && u > 0 && v > 0) {
+        edgeRadius = material.tip;
+        dx = Math.max(0, u - cx + edgeRadius);
+        dy = Math.max(0, v - cy + edgeRadius);
+        if (!dx && !dy) {
+          sideDepth = Math.min(cx - u, cy - v);
+          if (cx - u < cy - v) dx = 1;
+          else dy = 1;
+        }
+      }
+      if (Math.abs(dx) + Math.abs(dy) <= edgeRadius - bezel) continue;
       const d = Math.hypot(dx, dy);
-      const depth = radius - d;
+      const depth = sideDepth ?? (edgeRadius - d);
       if (!d || depth < 0 || depth >= bezel) continue;
       const i = Math.round(depth / bezel * (profile.shift.length - 1));
       const nx = dx / d, ny = dy / d;
@@ -1354,6 +1369,7 @@ function installMapLenses() {
   if (!CSS.supports("backdrop-filter", "url(#lens)") || !/Chrome\//.test(navigator.userAgent)) return;
   const enabled = matchMedia("(prefers-reduced-transparency:no-preference) and (prefers-reduced-motion:no-preference) and (forced-colors:none) and (prefers-contrast:no-preference)");
   const materials = {
+    pin: { bevel: 6, thickness: 5, strength: .85, shine: .52, rimSaturation: 4, tip: 3 },
     toolbar: { bevel: 9, thickness: 10, strength: .7, shine: .20, rimSaturation: 4 },
     indicator: { bevel: 9, thickness: 10, strength: 1, shine: .40, rimSaturation: 7 },
     panel: { bevel: 12, thickness: 12, strength: .85, shine: .24, rimSaturation: 6 },
@@ -1397,6 +1413,12 @@ function installMapLenses() {
     return filter;
   }
 
+  const mapRoot = document.getElementById("map");
+  // Fixed Leaflet sizes share a filter even when markers are replaced or panned.
+  const pinSizes = [
+    ["--pin-glass",36,36,"pin"], ["--small-pin-glass",26,26,"pin"],
+    ["--endpoint-glass",40,25,"content"], ["--preview-glass",44,44,"toolbar"]
+  ];
   const rail = document.querySelector(".tabs");
   const sheet = document.querySelector(".sheet");
   const layers = ".sheet,.tabs,.search-row,.item-card,.selected-place,.card,.catalog-note,#local-zones,#public-route";
@@ -1424,7 +1446,18 @@ function installMapLenses() {
       const ref = "url(#" + f.id + ")";
       if (target.style.getPropertyValue(property) !== ref) target.style.setProperty(property, ref);
     }
-    if (enabled.matches && !document.body.classList.contains("high-contrast")) {
+    const activeGlass = enabled.matches && !document.body.classList.contains("high-contrast");
+    for (const [name,w,h,kind] of pinSizes) {
+      if (!activeGlass) {
+        mapRoot.style.removeProperty(name);
+        continue;
+      }
+      const f = filterFor(w,h,Math.min(w,h)/2,kind);
+      used.add(f);
+      const ref = "url(#" + f.id + ")";
+      if (mapRoot.style.getPropertyValue(name) !== ref) mapRoot.style.setProperty(name,ref);
+    }
+    if (activeGlass) {
       for (const el of document.querySelectorAll(selector)) {
         const kind = el === sheet ? "panel" : sheet.contains(el) && el !== rail ? "content" : "toolbar";
         bind(el,el,kind,"--lens");
