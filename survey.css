@@ -68,9 +68,9 @@
 #map.pick-route .bfm-marker, #map.pick-zone .bfm-marker {pointer-events:none;opacity:.25}
 #edge-preview {display:block;width:100%;background:#eef3e8;border-radius:14px;margin:6px 0}
 #sync-info {white-space:pre-line;font-size:13px;overflow-wrap:anywhere}
-#zone-begin {margin-block:12px;width:100%;font-size:14px}
+#zone-begin {margin:0;width:100%;font-size:14px}
 #zone-help,#edge-box small {color:var(--muted);font-size:13px}
-#zone-actions .button {font-size:13px;padding-inline:8px}
+#zone-actions .button {font-size:13px;padding-inline:2px}
 #walk-pair-label,#walk-reasons {overflow-wrap:anywhere}
 @media (max-width:740px) { #route-line-label {font-size:12px;line-height:1.25;padding:4px 7px} }
 #survey #edge-select {font-size:14px}
@@ -193,21 +193,94 @@
   .field-map .search-heading .filter-wrap:has(option[value="elevator"]:checked) .filter-select {padding-inline:0}
 }
 
-/* Route controls share the header's spacing. One blurred sheet under clear rims. */
-.field-map .sheet-heading {gap:var(--menu-gap);padding:var(--menu-gap)}
-.field-map .tabs {gap:var(--menu-gap);flex-wrap:nowrap}
-.field-map .tabs .tab {padding-inline:2px}
-.field-map .tabs::before {
-  box-shadow:var(--rim),0 2px 6px #38600817;
-  background:linear-gradient(#d2ff89,var(--accent));
+/* One shared backdrop for the sheet. Repeated cards only paint highlights. */
+.field-map {
+  --face:linear-gradient(158deg,#ffffffef,#f7fbff8a 58%,#fff9);
+  --edge-light:1px solid #fff;
+  --reflection:var(--rim),0 3px 9px #19344919,0 1px 2px #1b373514;
+  --well:linear-gradient(165deg,#ebf2f5b5,#ffffffdb);
+  --well-shadow:inset 0 2px 5px #26445d1c,0 1px 1px #fff;
+  --action-face:linear-gradient(170deg,#608133,#386008 42%,#274e08);
+  --action-shadow:inset 0 2px 2px #ffffff70,inset 0 -2px 3px #16320050,0 3px 8px #2d590e26;
 }
-.field-map .sheet-heading {background:linear-gradient(155deg,#ffffff85,#e9f3e733);border-color:#243e2e12}
-#tab-route {scrollbar-width:thin;scrollbar-color:#82938685 transparent;scrollbar-gutter:stable both-edges;padding:4px 0 0}
+.field-map .sheet-heading {
+  gap:var(--menu-gap);
+  padding:var(--menu-gap);
+  background:linear-gradient(155deg,#ffffff50,#ecf6ff14);
+  border-color:transparent;
+}
+.field-map .tabs,.field-map .sheet-handle[aria-expanded="true"] {
+  border-radius:var(--pill);
+  border:var(--edge-light);
+  background:linear-gradient(165deg,#fff9,#e0eaf578 62%,#ffffffa6);
+  box-shadow:var(--reflection);
+  color:var(--ink);
+}
+.field-map .tabs {gap:2px;padding:3px;flex-wrap:nowrap}
+.field-map .tabs .tab {padding-inline:2px;color:#354762}
+.field-map .tabs [data-tab="tab-zone"] {flex-grow:1.25}
+.field-map .tabs .tab.active {color:var(--accent-ink)}
+.field-map .tabs::before {
+  background:linear-gradient(165deg,#e2ffa8,var(--accent) 55%,#a9e853);
+  box-shadow:var(--rim),0 2px 5px #38600830;
+}
+.field-map .tabs .tab:not(.active):hover,.field-map .sheet-handle[aria-expanded="true"]:hover {background:#ffffffa8}
+.field-map .tabs .tab:focus-visible {outline-offset:-3px}
+
+.sheet :is(.item-card,.selected-place,.card,.catalog-note,#local-zones),
+#public-route #walk-results {
+  background:var(--face);
+  border:var(--edge-light);
+  border-radius:var(--radius);
+  padding:12px;
+  box-shadow:var(--reflection);
+}
+.sheet .tab-content {
+  scrollbar-width:thin;
+  scrollbar-color:#61798680 transparent;
+  scrollbar-gutter:stable both-edges;
+  padding:var(--menu-gap);
+}
+.sheet .item-card {padding:4px;align-items:center}
+.sheet .item-card + .item-card,.sheet .card + .card {margin-top:var(--menu-gap)}
+.sheet .item-card.selected {background:var(--selected);border-color:var(--primary)}
+.sheet .place-body {border-radius:calc(var(--radius) - 5px);padding-inline:9px}
+.sheet .place-body:hover {background:#eaf8d995}
+.sheet .facility-type,.sheet .stat-tile {
+  background:linear-gradient(155deg,#f7ffed,#ddeddc8c);
+  border:1px solid #64884a26;
+  box-shadow:inset 0 1px 1px white;
+}
+.sheet .stat-tile {border-radius:14px;padding:10px}
+.sheet .stats-grid {gap:var(--menu-gap);margin-top:12px}
+.sheet #export-local {width:100%}
+.sheet #local-zones {margin-block:var(--menu-gap)}
+#zone-help {margin:8px 4px 0}
+#zone-actions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--menu-gap);margin-top:10px}
+#zone-title {grid-column:1/-1}
+#selection-view {width:100%;margin-bottom:var(--menu-gap)}
+#selected-place .button-row {gap:var(--menu-gap)}
+.sheet .button,.sheet .icon-button {
+  border-radius:var(--pill);
+  background:var(--face);
+  border:var(--edge-light);
+  box-shadow:var(--reflection);
+  color:#1b342b;
+}
+.sheet .button-danger {color:var(--danger);border-color:#9b263d70;background:linear-gradient(#fff,#ffeef2)}
+.sheet .button-primary {color:white;background:var(--action-face);border-color:#244d12;box-shadow:var(--action-shadow)}
+.sheet :is(.button,.icon-button):enabled:hover {border-color:currentColor}
+.sheet .button-primary:enabled:hover {background:var(--primary-dark)}
+.sheet .button:disabled {box-shadow:none;background:#edf1f3;color:var(--muted);border-color:#ccd4db}
+.sheet .input-field,#public-route .walk-pair label {
+  background:var(--well);
+  box-shadow:var(--well-shadow);
+  border:1px solid #57705b52;
+  border-radius:var(--pill);
+}
+#tab-route {padding:4px 0 0}
 #public-route {
   --row:44px;
-  --face:linear-gradient(155deg,#ffffffec,#f2f7f5ad);
-  --edge-light:1px solid #57705b3d;
-  --reflection:var(--rim),0 2px 5px #132b2010;
   display:grid;
   grid-template-columns:minmax(0,1fr);
   gap:var(--menu-gap);
@@ -216,17 +289,10 @@
 #public-route .section-top {min-height:40px;padding-left:4px}
 #public-route h2 {font-size:19px;letter-spacing:-.04em}
 #public-route .button-row {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--menu-gap)}
-#public-route :is(.button,.icon-button,.walk-pair label) {
-  border-radius:var(--pill);
-  background:var(--face);
-  border:var(--edge-light);
-  color:#1b342b;
-  min-height:var(--row);
-  box-shadow:var(--reflection);
-}
+#public-route :is(.button,.icon-button,.walk-pair label) {min-height:var(--row)}
 #public-route .button {font-size:13px;padding:6px 4px;line-height:1.35;word-break:keep-all}
-#public-route .button:hover,#public-route .icon-button:hover,#public-route label:hover {background:#f0fada;border-color:#789e51}
-#public-route .button:active,#public-route .icon-button:active {background:#e1f7bf}
+#public-route .button-secondary:enabled:hover,#public-route .icon-button:enabled:hover,#public-route label:hover {background:#f0fada;border-color:#789e51}
+#public-route .button-secondary:enabled:active,#public-route .icon-button:enabled:active {background:#e1f7bf}
 #public-route :is(.button,.icon-button) {transition:background-color 150ms,border-color 150ms}
 #public-route svg {width:18px;height:18px;pointer-events:none;flex:none}
 #public-route #walk-reset {min-height:36px;padding-inline:13px;color:var(--muted)}
@@ -253,31 +319,34 @@
   transform:translateY(-70%) rotate(45deg);pointer-events:none;
 }
 #public-route .walk-pair select {
-  appearance:none;background:transparent;border:0;font-weight:500;font-size:14px;color:var(--ink);
+  appearance:none;box-shadow:none;background:transparent;border:0;font-weight:500;font-size:14px;color:var(--ink);
   min-height:calc(var(--row) - 2px);padding:0 30px 0 4px;text-overflow:ellipsis;
 }
 .walk-pair option {background:var(--paper)}
 #walk-swap {grid-column:2;grid-row:1 / span 2;width:var(--row);height:var(--row);display:grid;place-items:center;padding:0}
 #public-route #walk-swap svg {width:21px;height:21px}
 #public-route #walk-compare {
-  background:linear-gradient(160deg,#456f16,#2a5207);color:white;
   min-height:48px;font-size:15px;border-color:#244d12;
-  box-shadow:inset 0 1px 1px #ffffff50,0 3px 8px #2d590e26;
 }
-#public-route #walk-compare:hover {background:#264909}
+#public-route #walk-compare:enabled:hover {background:#264909}
 #public-route #walk-near {margin:0;color:var(--primary-dark)}
 #public-route .route-note {margin:0;padding:2px 4px;font-size:13px;line-height:1.55;word-break:keep-all}
 #public-route .route-note:last-child {font-size:12px;color:var(--muted)}
 #public-route a {color:inherit;text-underline-offset:3px}
 #walk-status:empty {display:none}
 #public-route #walk-status {color:var(--danger);margin:0;font-size:13px}
-#public-route #walk-results {margin:0;padding:12px;background:#f1f7e9;border:1px solid #dcead1;word-break:keep-all;overflow-wrap:anywhere}
+#public-route #walk-results {margin:0;word-break:keep-all;overflow-wrap:anywhere}
 #walk-offset {font-size:13px;line-height:1.5;margin:8px 0}
 #public-route:has(#walk-results:not([hidden])) > :is(#walk-near,.button-row,.button-row + .route-note,#walk-compare) {display:none}
 @media (min-width:741px) and (max-height:650px) {
   #public-route {--row:40px;padding-block:4px}
   #public-route .section-top {min-height:36px}
   #public-route #walk-compare {min-height:44px}
+}
+@media (max-width:740px) and (min-height:601px) and (max-height:780px) {
+  #tab-route {padding-top:0}
+  #public-route {padding-block:2px}
+  #public-route .section-top {min-height:36px}
 }
 @media (max-width:370px) {
   #public-route .button-row .button {font-size:12px;padding-inline:1px;letter-spacing:-.04em}
@@ -286,9 +355,16 @@
   .field-map .tabs .tab {font-size:12px;padding-inline:0}
 }
 @media (forced-colors:active),(prefers-contrast:more),(prefers-reduced-transparency:reduce) {
-  #public-route :is(.button,.icon-button,.walk-pair label),#public-route #walk-compare,.field-map .sheet-heading {
-    background:Canvas;color:CanvasText;border:1px solid CanvasText;box-shadow:none;
+  .field-map .sheet,.field-map .sheet-heading,.field-map .tabs,.field-map .sheet-handle,
+  .sheet :is(.button,.icon-button,.input-field,.item-card,.selected-place,.card,.catalog-note,#local-zones,.stat-tile,.facility-type),
+  #public-route .walk-pair label,#public-route #walk-results {
+    background:Canvas!important;color:CanvasText!important;border:1px solid CanvasText!important;
+    box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
   }
-  .field-map .tabs::before {background:Highlight;box-shadow:none}
+  #public-route .walk-pair select {border:none!important}
+  .field-map .tabs .tab {color:CanvasText}
+  .field-map .tabs::before {background:Highlight;box-shadow:none;forced-color-adjust:none}
   .field-map .tabs .tab.active {color:HighlightText;forced-color-adjust:none}
+  .sheet .button:disabled {color:GrayText!important}
+  .sheet .button-danger {border-style:dashed!important}
 }

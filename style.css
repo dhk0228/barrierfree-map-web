@@ -96,7 +96,7 @@ p { margin: 0; }
   @media (prefers-reduced-transparency: no-preference) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     .field-map:not(.high-contrast) {
       --glass: rgb(250 252 255 / .66);
-      --sheet-paper: rgb(255 255 255 / .90);
+      --sheet-paper: linear-gradient(145deg, rgb(248 252 255 / .68), rgb(245 251 247 / .84));
       --glass-edge: rgb(255 255 255 / .96);
       --blur: blur(18px) saturate(135%);
     }
@@ -671,7 +671,7 @@ textarea.input-field { resize: vertical; }
   .search-panel { top: var(--edge-top); }
   .sheet {
     bottom: var(--edge-bottom);
-    max-height: max(107px, min(55dvh, calc(100dvh - var(--map-search-bottom) - var(--edge-bottom) - 130px)));
+    max-height: max(107px, min(max(55dvh, min(61dvh, 414px)), calc(100dvh - var(--map-search-bottom) - var(--edge-bottom) - 130px)));
   }
   .map-actions { top: calc(var(--map-search-bottom) + 8px); }
   .map-actions .button { width: var(--control); padding: 0; }

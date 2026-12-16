@@ -46,9 +46,9 @@ window.LocalSurvey = (() => {
     };
     const actions=label(root,"div","");
     actions.className="button-row";
-    const action=(title,fn)=>{
+    const action=(title,fn,variant="button-secondary")=>{
       const btn=label(actions,"button",title);
-      btn.className="button button-secondary";
+      btn.className="button "+variant;
       btn.onclick=fn;
     };
     action("출발지 설정",()=>endpoint("start",n));
@@ -56,7 +56,7 @@ window.LocalSurvey = (() => {
     if (BFMRun.isBlock(n.category)) row("우회 구간",n.edgeId || "미지정 · 경로에 미반영");
     if (n.local) {
       action("수정",()=>edit(n));
-      action("삭제",()=>remove(n));
+      action("삭제",()=>remove(n),"button-danger");
       row("내 기록",n.address);
       row("분류",Array.from($("filter-category").options).find(o=>o.value===n.category).text);
       row("조사 상태",n.progress);
@@ -368,7 +368,7 @@ window.LocalSurvey = (() => {
     function bind(list) {
       for (const z of list.filter(z=>z.local)) {
         const button=label($("polygon-list-container").querySelector('[data-zone="'+z.id+'"]').parentElement,"button","삭제");
-        button.className="button";
+        button.className="button button-danger";
         button.onclick=async()=>{
           if (!await confirmDelete(z.name)) return;
           try { store(zones(graph()).filter(row=>row.id!==z.id)); }

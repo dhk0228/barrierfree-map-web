@@ -1313,7 +1313,7 @@ function installMapLenses() {
     cache.set(key,filter);
     return filter;
   }
-  const controls=[...document.querySelectorAll(".glass,.sheet-handle,.leaflet-control-zoom a")];
+  const controls=[...document.querySelectorAll(".glass,.tabs,.sheet-handle,.leaflet-control-zoom a")];
   let timer;
   function update(){
     const used=new Set();
