@@ -198,11 +198,10 @@
 }
 
 /* Keep the map visible through the shell. Only the content needs a paper surface. */
-.field-map :is(.search-panel,.sheet-handle) {
-  --glass:var(--toolbar-glass,var(--paper));
+.field-map :is(.search-panel,.sheet-handle,.map-actions,.leaflet-control-zoom) {
   --lens-blur:blur(5px) saturate(112%);
-  --muted:#354459;
 }
+.field-map :is(.search-panel,.sheet-handle) {--muted:#354459}
 .field-map .search-panel .brand h1 {color:var(--primary-dark)}
 .field-map {
   --face:rgb(255 255 255 / .95);
@@ -219,11 +218,11 @@
 .field-map .tabs,.field-map .sheet-handle[aria-expanded="true"] {
   border-radius:var(--pill);
   border:1px solid var(--glass-edge,var(--border));
-  background:var(--toolbar-glass,var(--paper));
+  background:var(--glass,var(--paper));
   box-shadow:var(--rim),var(--glass-shadow);
   color:var(--ink);
 }
-.field-map .tabs {gap:2px;padding:3px;flex-wrap:nowrap;background:var(--glass,var(--paper))}
+.field-map .tabs {gap:2px;padding:3px;flex-wrap:nowrap;background:var(--tab-glass,var(--paper))}
 .field-map .tabs .tab {padding-inline:2px;color:#354762}
 .field-map .tabs [data-tab="tab-zone"] {flex-grow:1.25}
 .field-map .tabs .tab.active {color:var(--accent-ink)}

@@ -95,10 +95,10 @@ p { margin: 0; }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   @media (prefers-reduced-transparency: no-preference) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     .field-map:not(.high-contrast) {
-      --glass: rgb(250 252 255 / .66);
+      --tab-glass: rgb(250 252 255 / .54);
       --sheet-paper: rgb(246 250 249 / .26);
       --sheet-blur: blur(9px) saturate(112%);
-      --toolbar-glass: rgb(252 254 255 / .30);
+      --glass: rgb(252 254 255 / .30);
       --glass-edge: rgb(28 54 66 / .09);
       --blur: blur(18px) saturate(135%);
     }
@@ -470,7 +470,7 @@ textarea.input-field { resize: vertical; }
 }
 .map-actions .button { background: transparent; color: var(--ink); }
 .map-actions .button-primary { background: var(--primary); }
-.map-actions .button:hover, .header-tools .button:hover { background: var(--soft); color: var(--ink); }
+.header-tools .button:hover { background: var(--soft); color: var(--ink); }
 .header-tools .button[aria-pressed="true"]:hover { background: var(--primary-dark); color: white; }
 .map-actions .button-primary:hover { background: var(--primary-dark); }
 .map-actions .ui-icon { filter: grayscale(1) contrast(1.5); }
@@ -567,7 +567,11 @@ textarea.input-field { resize: vertical; }
   color: var(--ink);
   pointer-events: auto;
 }
-.field-map .leaflet-control-zoom a:hover { background: var(--soft); }
+.map-actions .button-quiet:hover { background: transparent; }
+.field-map .map-actions:hover,
+.field-map .leaflet-control-zoom a:not(.leaflet-disabled):hover {
+  border-color: var(--control-border);
+}
 .field-map .leaflet-control-zoom .leaflet-disabled { color: var(--muted); }
 .field-map .leaflet-control-scale-line {
   font-size: 12px;
