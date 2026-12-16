@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light" />
-    <title>배리어 프리 맵 v5.1 · 수월·양정·중곡 보행 지도</title>
+    <title>배리어 프리 맵 v5.2 · 수월·양정·중곡 보행 지도</title>
     <link rel="icon" href="./assets/icons/pin.svg" />
     <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" />
     <link rel="stylesheet" href="tokens.css" />
@@ -443,8 +443,13 @@
           참고 경로는 등록 정보와 위험구역을 참고한 안내입니다. 실제 이동 전
           현장 상태를 확인해 주세요.
         </p>
-        <div id="legend" class="legend"></div>
-        <p class="modal-help">지도 핀은 장소 분류를 나타냅니다. 검토 상태와 접근성 정보는 목록과 장소 상세에서 확인하세요.</p>
+        <div id="project-guide" hidden>
+          <p class="modal-help">이동하기 전에 주변 시설과 주의가 필요한 구간을 확인하는 배리어프리 지도입니다.</p>
+          <p>지도에서 핀을 누르면 장소 정보를 볼 수 있어요. 출발지와 도착지를 선택하면 주의 구간을 피해 가는 예시 경로를 확인할 수 있어요.</p>
+          <p class="notice">시연용 지도입니다. 실제 이동 전에는 현장 상황을 확인해 주세요.<br><span>개발_20240410 김도현</span></p>
+        </div>
+        <div id="legend" class="legend" data-operator-only></div>
+        <p class="modal-help" data-operator-only>지도 핀은 장소 분류를 나타냅니다. 검토 상태와 접근성 정보는 목록과 장소 상세에서 확인하세요.</p>
       </section>
     </div>
     <dialog id="delete-dialog" class="confirm-dialog" aria-labelledby="delete-title"><form method="dialog"><h2 id="delete-title">삭제하시겠어요?</h2><p id="delete-message"></p><p class="muted">이 작업은 되돌릴 수 없습니다.</p><div class="button-row"><button class="button button-secondary" value="cancel" autofocus>취소</button><button class="button button-danger" value="delete"><img class="ui-icon" src="assets/icons/trash.svg" alt="" />삭제</button></div></form></dialog>

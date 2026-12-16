@@ -638,6 +638,9 @@ textarea.input-field { resize: vertical; }
 }
 .modal-title h2, .confirm-dialog h2 { margin: 0; font-size: 20px; }
 .modal-help, .notice, .modal-actions { margin: 10px 0; }
+#info-modal-title, #project-guide { word-break: keep-all; overflow-wrap: anywhere; }
+#project-guide { line-height: 1.6; }
+#project-guide .notice span { display: inline-block; }
 .close-button { font-size: 23px; }
 .modal-content fieldset { padding: 8px; margin: 8px 0; border: 1px solid var(--border); }
 .modal-content summary { min-height: 44px; padding-block: 9px; font-weight: 700; }

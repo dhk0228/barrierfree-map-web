@@ -1,4 +1,4 @@
-# BFM 5.1 · 수월·양정·중곡 도로 참고 지도
+# BFM 5.2 · 수월·양정·중곡 도로 참고 지도
 
 [공개 지도 열기](https://dhk0228.github.io/barrierfree-map-web/) · [보행 경로 찾기](https://dhk0228.github.io/barrierfree-map-web/#tab-route)
 

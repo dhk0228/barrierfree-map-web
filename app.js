@@ -597,8 +597,8 @@ document.addEventListener("DOMContentLoaded", () => {
   };
   function renderLegend() {
     if (catalog) {
-      els.legend.textContent = "학교는 대표점, 정류소는 번호별 승차 위치입니다. 접근성은 모두 미확인입니다. 장소 추가 기록은 이 브라우저에서만 보입니다.";
-      els.legend.nextElementSibling.hidden = true;
+      $("info-modal-title").textContent = "2026 컴에듀웹 프로젝트";
+      $("project-guide").hidden = false;
       return;
     }
     const legend = Object.entries(statuses).map(([key, [, label]]) => statusMark(key) + label);
