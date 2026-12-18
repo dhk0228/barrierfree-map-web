@@ -100,6 +100,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const { catalog } = dataSource;
   let survey;
   if (catalog) category.kerb = ["높은 턱", "#ac4527", "🧱"];
+  if(catalog) Object.assign(category,{medical:["의료·약국","#3b82f6","🏥"],park:["공원","#456431","🌳"],public:["공공시설","#3b82f6","🏛️"]});
   if (catalog) category.school = ["학교", "#456431", "🏫"];
   const titleOf = node => node.stop ? node.name + " · 정류소 " + node.stop + " · 방향 미확인" : node.name;
   const defaultCenter = dataSource.isSites ? [34.8916, 128.6433] : [34.8910419, 128.6415761];
@@ -114,6 +115,25 @@ document.addEventListener("DOMContentLoaded", () => {
   map.zoomControl.getContainer().querySelector(".leaflet-control-zoom-in").setAttribute("aria-label", "지도 확대");
   map.zoomControl.getContainer().querySelector(".leaflet-control-zoom-out").setAttribute("aria-label", "지도 축소");
   const mapElement = map.getContainer();
+  // Leaflet emits moveend after its inertial pan. Never invalidate glass per frame.
+  if(catalog) {
+    const root=document.documentElement;
+    let dragging=false,zoom=false,watchdog;
+    function syncGlass(){
+      root.classList.toggle("bfm-panning",dragging||zoom);
+      clearTimeout(watchdog);
+      if(dragging||zoom) watchdog=setTimeout(restore,30000);
+    }
+    function restore(){dragging=zoom=false;syncGlass();}
+    map.on("dragstart",()=>{dragging=true;syncGlass();});
+    map.on("moveend",()=>{dragging=false;syncGlass();});
+    map.on("zoomstart",()=>{zoom=true;syncGlass();});
+    map.on("zoomend",()=>{zoom=false;syncGlass();});
+    map.on("unload",restore);
+    for(const event of ["blur","pagehide","touchcancel","pointercancel"])
+      window.addEventListener(event,restore,true);
+    document.addEventListener("visibilitychange",()=>{if(document.hidden) restore();});
+  }
   // 축소 상태에서는 긴 구역 이름 대신 경고 기호를 남겨 장소 핀을 가리지 않는다.
   function updateZoneLabels() {
     mapElement.classList.toggle("dense-pins", map.getZoom() < 15.75);
@@ -148,8 +168,9 @@ document.addEventListener("DOMContentLoaded", () => {
   let routeIds=[];
   function setRoutePins(ids) {
     if (!ids.length && !routeIds.length) return;
+    const changed=new Set([...routeIds,...ids.map(Number)]);
     routeIds=ids.map(Number);
-    renderPins();
+    renderPins(changed);
   }
   state.polygonLayer.addTo(map);
   const text = (value) => {
@@ -179,7 +200,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const normalizeSearch=value=>value.toLocaleLowerCase("ko-KR").replace(/\s+/gu,"");
   const visiblePlaces = () => state.nodes.filter(node =>
     (state.filter === "all" || node.category === state.filter) &&
-    normalizeSearch(catalog ? [node.name,node.stop,node.address,node.ref,node.nearby?.match(/\((.+?)\)/)?.[1]].join(" ") :
+    normalizeSearch(catalog ? [node.name,node.stop,node.area,node.address,node.ref,node.nearby?.match(/\((.+?)\)/)?.[1]].join(" ") :
       dataSource.isSites ? node.name : "거제시 수월동 " + node.name).includes(state.query)
   ).sort((a,b)=>Number(b.stop===state.query)-Number(a.stop===state.query));
   const api = BFMApi.request;
@@ -359,7 +380,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (mobile.matches) setSheetSize("closed");
         fitVisible(L.latLngBounds([[place.lat, place.lng]]), false);
         state.markers.get(place.id)?.getElement()?.focus({preventScroll:true});
-      }, survey.edit, survey.remove, setEndpoint);
+      }, survey.edit, survey.remove, setEndpoint, state.field);
       return;
     }
     const access = [
@@ -441,14 +462,25 @@ document.addEventListener("DOMContentLoaded", () => {
     iconAnchor: [22, 44],
   });
 
-  function renderPins() {
+  function renderPins(changed=null) {
     const focused=document.activeElement?.dataset.placeId;
-    state.markerLayer.clearLayers();
-    endpointLayer.clearLayers();
-    state.markers.clear();
+    if(changed) {
+      for(const id of changed) {
+        const old=state.markers.get(id);
+        if(!old) continue;
+        state.markerLayer.removeLayer(old);
+        endpointLayer.removeLayer(old);
+        state.markers.delete(id);
+      }
+    } else {
+      state.markerLayer.clearLayers();
+      endpointLayer.clearLayers();
+      state.markers.clear();
+    }
     const ordinary=visiblePlaces().filter(n=>!routeIds.includes(n.id));
     const endpoints=state.nodes.filter(n=>routeIds.includes(n.id));
     for (const node of [...ordinary,...endpoints]) {
+      if(changed && !changed.has(node.id)) continue;
       const role=routeIds.indexOf(node.id);
       const title=(role<0?"":role===0?"출발 장소 · ":"목적 장소 · ")+titleOf(node);
       const marker = L.marker([node.lat, node.lng], {
@@ -505,7 +537,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function renderList() {
     const list = visiblePlaces();
-    $("result-heading").textContent = state.query ? "검색 결과" : catalog ? "수월·양정 주변 장소" : dataSource.isSites ? "등록 장소" : "수월동 등록 장소";
+    $("result-heading").textContent = state.query ? "검색 결과" : catalog ? "고현동·수양동 장소" : dataSource.isSites ? "등록 장소" : "수월동 등록 장소";
     $("result-count").textContent = state.dataLoaded ? list.length.toLocaleString("ko-KR") + "곳" : "";
     els.coord_list.innerHTML = list.map(node => {
       const name = text(node.name);
@@ -928,7 +960,7 @@ document.addEventListener("DOMContentLoaded", () => {
   async function loadData() {
     const request = ++state.dataRequest;
     try {
-      const { nodes, polygons, sample, graph } = await dataSource.load();
+      const { nodes, polygons, sample, graph, field, coverage } = await dataSource.load();
       if (request !== state.dataRequest) return false;
       $("preview-label").hidden = !sample && !catalog;
       if (catalog) $("add-local").disabled = false;
@@ -957,6 +989,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const activeInSelection = $("selected-place").contains(active);
         const oldSelected = state.nodes.find(node => node.id === state.selectedId);
         state.graph = graph;
+        state.field = field;
         state.nodes = nodes;
         state.polygons = polygons;
         state.sample = sample;
@@ -976,7 +1009,7 @@ document.addEventListener("DOMContentLoaded", () => {
           $("result-heading").focus();
         }
         if (firstLoad) {
-          const bounds = state.markerLayer.getBounds();
+          const bounds = coverage?L.latLngBounds(coverage):state.markerLayer.getBounds();
           if (bounds.isValid()) fitVisible(bounds);
         }
       } else {

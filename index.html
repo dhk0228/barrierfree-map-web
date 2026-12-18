@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light" />
-    <title>배리어 프리 맵 v5.4 · 수월·양정·중곡 보행 지도</title>
+    <title>배리어 프리 맵 v5.6 · 고현동·수양동 보행 지도</title>
     <link rel="icon" href="./assets/icons/pin.svg" />
     <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" />
     <link rel="stylesheet" href="tokens.css" />
@@ -16,7 +16,7 @@
       <div class="explorer">
         <header id="search-panel" class="search-panel">
           <form id="place-search" class="search-row glass" role="search" aria-label="등록 장소 검색">
-            <div class="brand"><h1 aria-label="거제 수월·양정·중곡 배리어 프리 맵">BFM</h1><span id="preview-label" hidden>컴에듀웹프로젝트</span></div>
+            <div class="brand"><h1 aria-label="거제 고현동·수양동 배리어 프리 맵">BFM</h1><span id="preview-label" hidden>컴에듀웹프로젝트</span></div>
             <input id="global-search" class="input-field" type="search" name="place" aria-label="등록 장소 이름" placeholder="등록 장소 검색" autocomplete="off" />
             <button id="btn-global-search" class="button button-primary" type="submit" aria-label="검색">
               <img src="assets/icons/search.svg" alt="" />
@@ -68,7 +68,7 @@
             <section id="tab-list" tabindex="0" class="tab-content active">
               <section id="selected-place" class="selected-place" aria-labelledby="selection-title" hidden></section>
               <div class="section-top list-heading">
-                <h2 id="result-heading" tabindex="-1">수월동 등록 장소</h2>
+                <h2 id="result-heading" tabindex="-1">고현동·수양동 장소</h2>
                 <p id="result-count" role="status"></p>
               </div>
               <div class="data-feedback">
@@ -93,8 +93,28 @@
                   <button id="pick-start" class="button button-secondary">지도에서 출발</button>
                   <button id="pick-end" class="button button-secondary">지도에서 도착</button>
                 </div>
-                <p class="route-note">수월·양정·중곡의 인근 도로까지 안내합니다. 출입구와 보도, 횡단 가능 여부는 미확인입니다.</p>
-                <button class="button button-primary" id="walk-compare" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="5" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M7.5 5h9a3.5 3.5 0 0 1 0 7h-9a3.5 3.5 0 0 0 0 7h9"/></svg>경로 계산</button>
+                <p class="route-note">고현동·수양동의 인근 도로까지 안내합니다. 출입구와 보도, 횡단 가능 여부는 미확인입니다.</p>
+                <details id="walk-mode" class="route-note">
+                  <summary id="mode-label">경로 조건 · 도로 참고</summary>
+                  <label>모드<select id="route-mode" class="input-field"><option value="reference">도로 참고</option><option value="strict">현장 확인만 · 엄격</option></select></label>
+                  <div id="profile" hidden>
+                    <p>진행 방향별 현장 근거와 입력 조건을 모두 확인합니다. 미입력·미확인 구간은 제외합니다.</p>
+                    <label>최소 유효 폭 (cm)<input class="input-field" type="number" min="1" step="any" id="minWidth"></label>
+                    <label>최대 턱 (cm)<input class="input-field" type="number" min="0" step="any" id="maxCurb"></label>
+                    <label>최대 오르막 (%)<input class="input-field" type="number" min="0" step="any" id="maxUp"></label>
+                    <label>최대 내리막 (%)<input class="input-field" type="number" min="0" step="any" id="maxDown"></label>
+                    <label>최대 횡경사 (%)<input class="input-field" type="number" min="0" step="any" id="maxCross"></label>
+                    <fieldset><legend>허용 포장</legend>
+                      <label><input type="checkbox" value="asphalt">아스팔트</label>
+                      <label><input type="checkbox" value="concrete">콘크리트</label>
+                      <label><input type="checkbox" value="paving_stones">보도블록</label>
+                    </fieldset>
+                    <label>출발 연결<select class="input-field" id="startPort" aria-describedby="port-status"></select></label>
+                    <label>목적 연결<select class="input-field" id="endPort" aria-describedby="port-status"></select></label>
+                    <p id="port-status" role="status"></p>
+                  </div>
+                </details>
+                <button class="button button-primary" id="walk-compare" aria-describedby="walk-status" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="5" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M7.5 5h9a3.5 3.5 0 0 1 0 7h-9a3.5 3.5 0 0 0 0 7h9"/></svg><span id="calculate-label">경로 계산</span></button>
                 <p id="walk-status" role="status"></p>
                 <section id="walk-results" tabindex="-1" hidden aria-labelledby="walk-heading">
                   <p id="walk-pair-label"></p>
@@ -109,8 +129,13 @@
                     <summary>구간과 직선 간격 상세</summary>
                     <p id="walk-blocks"></p>
                     <p id="walk-segments"></p>
+                    <p id="walk-lengths"></p>
                     <p id="walk-offset"></p>
                   </details>
+                  <div id="field-options" hidden><p id="field-diff"></p>
+                    <div class="button-row"><button class="button button-secondary" id="field-short">짧은 경로</button>
+                    <button class="button button-secondary" id="field-gentle">덜 가파른 경로</button></div>
+                  </div>
                   <button class="button button-secondary" id="walk-reverse">출발·도착 교환 후 재계산</button>
                   <div class="button-row">
                     <button class="button button-secondary" id="walk-edit">지점 변경</button>
@@ -118,7 +143,7 @@
                   </div>
                 </section>
                 <button id="walk-near" class="button button-secondary">두산위브APT 1311 → 수월중학교</button>
-                <p class="route-note">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap 기여자</a> · <a href="./data/suwol-osm.json">보행망 자료</a> · ODbL 1.0 · 2026-12-16</p>
+                <p class="route-note">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap 기여자</a> · <a href="./data/suwol-osm.json">보행망 자료</a> · ODbL 1.0 · 2026-12-17 · <a href="./data/GEO56.md">범위·출처</a></p>
               </div>
               <div data-operator-only>
               <h2 class="plain-heading">이동 경로 확인</h2>
@@ -471,6 +496,7 @@
     <script src="data-source.js"></script>
     <script src="walk-engine.js"></script>
     <script src="public-data.js"></script>
+    <script src="field.js"></script>
     <script src="walking.js"></script>
     <aside id="pick" hidden aria-label="위치 선택">
       <strong>① 위치 선택</strong><p id="pick-help">지도를 움직여 핀 끝을 맞추세요.</p>

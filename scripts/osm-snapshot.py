@@ -4,9 +4,12 @@ import sys
 import hashlib
 from datetime import date
 
-bbox = [128.609, 34.877, 128.664, 34.903]
+wide = "--geoje56" in sys.argv
+bbox = [128.603,34.861,128.684,34.909] if wide else [128.609, 34.877, 128.664, 34.903]
 url = "https://api.openstreetmap.org/api/0.6/map.json?bbox=" + ",".join(map(str, bbox))
 raw = sys.stdin.buffer.read()
+if wide:
+    url = "https://download.geofabrik.de/asia/south-korea/south-korea-261217.osm.pbf"
 elements = json.loads(raw)["elements"]
 nodes = {str(n["id"]): n for n in elements if n["type"] == "node"}
 points, segments = {}, []
@@ -14,6 +17,7 @@ points, segments = {}, []
 
 def allowed(tags):
     return (tags.get("access", "yes") in ("yes", "designated")
+            and (not wide or tags.get("wheelchair") != "no")
             and tags.get("foot", "yes") in ("yes", "designated")
             and tags.get("motorroad") != "yes"
             and tags.get("sidewalk") not in ("no", "separate")
@@ -80,8 +84,21 @@ ways = {e["id"]: e for e in elements if e["type"] == "way"}
 for way_id, point_id in boundaries.items():
     if point_id not in points or int(point_id) not in ways[way_id]["nodes"]:
         raise ValueError(f"Recheck school perimeter {way_id} before replacing the network")
+if wide:
+    # Use only exact shared OSM boundary nodes, never infer a gate or draw a connector.
+    for way_id,way in ways.items():
+        t=way.get("tags",{})
+        if t.get("amenity")!="school" and t.get("leisure")!="park": continue
+        ids=way["nodes"]
+        if ids[0]!=ids[-1]: continue
+        shared=[str(i) for i in ids if str(i) in points]
+        if not shared: continue
+        lat=sum(nodes[str(i)]["lat"] for i in ids[:-1])/(len(ids)-1)
+        lng=sum(nodes[str(i)]["lon"] for i in ids[:-1])/(len(ids)-1)
+        perimeters["way/"+str(way_id)]=min(shared,key=lambda i:
+            ((points[i][0]-lat)*111195)**2+((points[i][1]-lng)*91200)**2)
 json.dump(dict(source=url, license="ODbL 1.0 © OpenStreetMap contributors",
                retrieved=date.fromisoformat(sys.argv[1]).isoformat(), bbox=bbox,
-               sourceSHA256=hashlib.sha256(raw).hexdigest(), points=points,
+               sourceSHA256=json.loads(raw)["sha"] if wide else hashlib.sha256(raw).hexdigest(), points=points,
                segments=segments,
                perimeters=perimeters, landmarks=landmarks, barriers=barriers), sys.stdout, sort_keys=True, separators=(",", ":"))

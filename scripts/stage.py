@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "_site"
 FILES = """
 index.html barrier_free_map.html web/index.html web/barrier_free_map.html
-app.js survey.js survey.css data/catalog.json walk-engine.js walking.js public-data.js data/suwol-osm.json registration.js bfm-api.js data-source.js style.css tokens.css
+app.js field.js survey.js survey.css data/geo56.json data/field56.json data/GEO56.md data/catalog.json walk-engine.js walking.js public-data.js data/suwol-osm.json registration.js bfm-api.js data-source.js style.css tokens.css
 vendor/leaflet/LICENSE vendor/leaflet/leaflet.js vendor/leaflet/leaflet.css
 """.split()
 FILES += ["assets/icons/" + name + ".svg" for name in
@@ -43,6 +43,7 @@ for name in FILES:
         html = html.replace(f'"{ref}"', f'"{ref}?v={version(name)}"')
 html = html.replace('data-source="snapshot"', 'data-source="snapshot" '
                     f'data-catalog-version="{version("data/catalog.json")}" '
+                    f'data-field-version="{version("data/field56.json")}" data-geo-version="{version("data/geo56.json")}" '
                     f'data-graph-version="{version("data/suwol-osm.json")}"')
 entry.write_text(html, encoding="utf-8")
 print(f"Staged {len(FILES)} public files.")

@@ -49,11 +49,23 @@ const BFMRun = (() => {
         adj.get(v).push(edge);
       }
     }
+    // Each latitude band owns all segments within 40 m of it, in source order.
+    // Long edges span every intervening band. Exact projection and barrier checks follow.
+    const bands=new Map(), band=lat=>Math.floor(lat*1000);
+    const padding=41/111195;
+    for(const edge of edges.values()) {
+      const a=points[edge.a][0],b=points[edge.b][0];
+      for(let i=band(Math.min(a,b)-padding);i<=band(Math.max(a,b)+padding);i++){
+        if(!bands.has(i)) bands.set(i,[]);
+        bands.get(i).push(edge);
+      }
+    }
+    const candidates=p=>bands.get(band(p.lat))||[];
     const contains = (lat,lng) => lng>=bbox[0] && lat>=bbox[1] && lng<=bbox[2] && lat<=bbox[3];
-    const nearby = p => Array.from(edges.values(),e=>({
+    const nearby = p => Array.from(candidates(p),e=>({
       ...e, gap:projection(points[e.a],points[e.b],p).gap
     })).filter(e=>e.gap<=12).sort((a,b)=>a.gap-b.gap);
-    return {barriers,landmarks,perimeters,points,edges,adj,contains,nearby,meters,touches};
+    return {barriers,landmarks,perimeters,points,edges,adj,contains,candidates,nearby,meters,touches};
   }
 
   function search(g,start,end,blocked) {
@@ -99,7 +111,7 @@ const BFMRun = (() => {
       const [lat,lng]=key.slice(4).split(",").map(Number);
       const p=key.startsWith("pin:")?{lat,lng}:data.nodes.find(n=>String(n.id)===key);
       if (!p) return {error:"장소를 다시 선택하세요."};
-      if (!graph.contains(p.lat,p.lng)) return {error:"수월·양정·중곡 지원 범위 밖입니다."};
+      if (!graph.contains(p.lat,p.lng)) return {error:"고현동·수양동 도로 자료 범위 밖입니다."};
       if (p.accessNode) { ids.push(p.accessNode); gaps.push(null); continue; }
       const origin=[p.lat,p.lng];
       const boundary=graph.perimeters[p.ref];
@@ -107,10 +119,10 @@ const BFMRun = (() => {
         ids.push(boundary); gaps.push(Math.round(meters(origin,points[boundary]))); continue;
       }
       let best;
-      for (const edge of graph.edges.values()) {
+      for (const edge of graph.candidates(p)) {
         const a=points[edge.a], b=points[edge.b];
         const {gap,t}=projection(a,b,p);
-        if (gap> (p.stop?25:40) || gap>=(best?.gap??Infinity)) continue;
+        if (gap> (p.category==="transport"?25:40) || gap>=(best?.gap??Infinity)) continue;
         const q=a.map((v,i)=>v+t*(b[i]-v));
         if (graph.barriers.some(line=>touches(origin,q,line))) continue;
         best={edge,gap,t,q};
@@ -162,11 +174,14 @@ const BFMRun = (() => {
     }
     const base=search(query,a,b,new Map());
     if (!base) return {error:"두 지점 사이에 연결된 보행망이 없습니다."};
-    const route=search(query,a,b,blocked);
+    const route=base.path.some(e=>blocked.has(e.id)) ? search(query,a,b,blocked) : base;
     if (!route) return {error:"등록 위험 구간을 피하는 경로 없음"};
     const avoided=[...new Set(base.path.flatMap(e=>blocked.get(e.id)||[]))];
-    const roadMeters=Math.round(route.path.reduce((sum,e)=>sum+(e.kind==="road"?e.length:0),0));
-    return {base,route,avoided,gaps,roadMeters};
+    // Sum actual split-edge lengths before rounding, never include pin offsets.
+    const lengths={sidewalk:0,crossing:0,path:0,road:0};
+    for(const edge of route.path) lengths[edge.kind]+=edge.length;
+    const pending=data.nodes.filter(n=>isBlock(n.category)&&!n.edgeId).length;
+    return {base,route,avoided,gaps,lengths,roadMeters:Math.round(lengths.road),pending};
   }
   return {network,plan,meters,touches,isBlock};
 })();

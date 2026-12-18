@@ -1,4 +1,8 @@
-# 수월·양정·중곡 도로 참고망
+# 고현동·수양동 도로 참고망
+
+5.6은 [새 영역과 이용 조건](GEO56.md) 및 [오프라인 재현 절차](../PERF56.md)를 적용한다. 파일명은 이전 버전과 공유한다.
+
+## 이전 5.5 기준 기록
 
 [도로망 JSON](suwol-osm.json) · © [OpenStreetMap 기여자](https://www.openstreetmap.org/copyright) · [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)
 

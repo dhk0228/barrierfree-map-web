@@ -1,7 +1,7 @@
 const {chromium}=require("playwright");
 const assert=require("node:assert/strict");
 const {spawn}=require("node:child_process");
-const server=spawn("python",["-B","-m","http.server","4619","--bind","127.0.0.1"],{stdio:"ignore"});
+const server=spawn("python",["-B","-m","http.server","4619","--directory","../Pages_5.5","--bind","127.0.0.1"],{stdio:"ignore"});
 (async()=>{
  const browser=await chromium.launch({channel:process.env.BFM_BROWSER||"chrome"});
  try {
@@ -14,7 +14,7 @@ const server=spawn("python",["-B","-m","http.server","4619","--bind","127.0.0.1"
    const focus=async id=>assert.equal(await page.evaluate(()=>document.activeElement.id),id);
    await page.goto("http://127.0.0.1:4619/",{waitUntil:"domcontentloaded"});
    await page.waitForFunction(()=>document.querySelector("#walk-start").options.length>1);
-   assert.match(await page.title(),/v5\.4/);
+   assert.match(await page.title(),/v5\.5/);
    const search=async q=>{
      await el("global-search").fill(q);
      await el("global-search").press("Enter");
@@ -52,6 +52,7 @@ const server=spawn("python",["-B","-m","http.server","4619","--bind","127.0.0.1"
    if(process.env.BFM_CAPTURE) await page.waitForTimeout(1300);
    if(process.env.BFM_CAPTURE) await page.screenshot({path:"tests/check"+width+".png"});
    await el("walk-details").locator("summary").click();
+   assert.match(await el("walk-lengths").innerText(),/보도 0.0 m · 횡단 0.0 m · 기타 보행로 214.5 m · 일반도로 245.3 m.*OSM.*실측 아님/);
    assert.match(await el("walk-offset").innerText(),/직선 4 m/);
    await el("walk-details").locator("summary").click();
    await click("btn-sheet-toggle");
@@ -126,9 +127,43 @@ const server=spawn("python",["-B","-m","http.server","4619","--bind","127.0.0.1"
      assert.equal(await el("walk-distance").innerText(),"668 m");
      assert.match(await el("walk-diff").innerText(),/\+208 m/);
      assert.match(await el("walk-reasons").innerText(),/구역 검사/);
+     await el("walk-details").locator("summary").click();
+     assert.match(await el("walk-lengths").innerText(),/일반도로 667.8 m/);
+     const reloadRoute=async()=>{
+       await page.reload({waitUntil:"domcontentloaded"});
+       await page.waitForFunction(()=>document.querySelector("#walk-start").options.length>1);
+       await click("nav-tab-route");await click("walk-near");
+     };
+     await page.evaluate(()=>{
+       localStorage.removeItem("bfm.local-zones.v1");
+       const mock={category:"stairs",lat:34.891,lng:128.644,progress:"미확인",note:""};
+       localStorage.setItem("bfm.local-surveys.v1",JSON.stringify([
+         {...mock,id:-1,name:"시험 계단",edgeId:"608986679-3628416392-5768646534"},
+         {...mock,id:-2,name:"시험 미지정"}
+       ]));
+     });
+     await reloadRoute();
+     assert.equal(await el("walk-distance").innerText(),"668 m");
+     assert.match(await el("walk-reasons").innerText(),/시험 계단/);
+     assert.match(await el("walk-pending").innerText(),/1개 미반영/);
+     assert.match(await el("walk-blocks").textContent(),/판단 불가/);
+     assert.doesNotMatch(await el("walk-blocks").textContent(),/우회 불필요/);
+     await page.evaluate(()=>{
+       const records=JSON.parse(localStorage.getItem("bfm.local-surveys.v1"));
+       records[0].edgeId="460461532-4561189370-4561189371";
+       localStorage.setItem("bfm.local-surveys.v1",JSON.stringify(records));
+     });
+     await reloadRoute();
+     assert.equal(await el("walk-distance").innerText(),"460 m");
+     assert.match(await el("walk-pending").innerText(),/1개 미반영/);
+     assert.match(await el("walk-blocks").textContent(),/판단 불가/);
+     assert.doesNotMatch(await el("walk-blocks").textContent(),/우회 불필요/);
+     await page.evaluate(()=>localStorage.removeItem("bfm.local-surveys.v1"));
+     await reloadRoute();
+     assert.equal(await el("walk-distance").innerText(),"460 m");
      await page.emulateMedia({forcedColors:"active",reducedMotion:"reduce"});
      await click("walk-reverse");
-     assert.equal(await el("walk-distance").innerText(),"668 m");
+     assert.equal(await el("walk-distance").innerText(),"460 m");
    }
    assert.deepEqual(errors,[]);
    await page.close();

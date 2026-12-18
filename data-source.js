@@ -10,9 +10,10 @@
       if (!response.ok) throw Error("지도 자료를 불러오지 못했습니다.");
       return response.json();
     };
-    const {catalogVersion, graphVersion} = document.body.dataset;
-    const [raw, osm] = await Promise.all([
-      read("./data/catalog.json", catalogVersion), read("./data/suwol-osm.json", graphVersion)
+    const {catalogVersion, graphVersion, geoVersion, fieldVersion} = document.body.dataset;
+    const [raw, osm, geo, field] = await Promise.all([
+      read("./data/catalog.json", catalogVersion), read("./data/suwol-osm.json", graphVersion),
+      read("./data/geo56.json",geoVersion),read("./data/field56.json",fieldVersion)
     ]);
     const graph = BFMRun.network(osm);
     const data = BFMPublic.validate(raw,graph);
@@ -21,11 +22,13 @@
     info.textContent = "자료 변경 · " + (data.modifiedAt || "시각 정보 없음") +
       "\n배포 자료 동기화 확인 · " + (data.checkedAt || "Drive 미연결") +
       "\n최근 정기 실행 상태 · 실시간 확인 불가";
-    const nodes = [...data.nodes,...LocalSurvey.load()];
+    const supplement=BFMPublic.regional(geo,data,graph);
+    const nodes = [...data.nodes.map(n=>({...n,area:geo.areas[n.ref]})),...supplement,...LocalSurvey.load()];
+    BFMField.validate(field,nodes,graph);
     const polygons = [...data.polygons];
     try { polygons.push(...LocalSurvey.zones(graph)); }
     catch { document.getElementById("local-warning").hidden=false; }
-    return {nodes,polygons,graph,sample:false};
+    return {nodes,polygons,graph,field,coverage:geo.bounds,sample:false};
   }
   window.BFMDataSource = {
     isSites, catalog,

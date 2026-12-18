@@ -77,6 +77,24 @@ const BFMPublic = (() => {
     }
     return data;
   }
-  return {validate,ring};
+  // Local OSM supplement is independent of the approved Drive schema.
+  function regional(geo,data,g) {
+    only(geo,"version bounds pins areas checked date");
+    check(geo.version===1 && date(geo.checked)&&date(geo.date)&&Array.isArray(geo.pins)&&geo.pins.length<=1000);
+    check(Array.isArray(geo.bounds)&&geo.bounds.length===2&&geo.bounds.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&g.contains(...p)));
+    const ids=new Set([...data.nodes,...data.polygons].map(n=>n.id)),refs=new Set();
+    return geo.pins.map(n=>{
+      only(n,"id name category area ref lat lng");
+      check(Number.isSafeInteger(n.id)&&n.id>=1e12&&!ids.has(n.id)&&clean(n.name));
+      check(/^(node|way)\/[1-9]\d*$/.test(n.ref)&&!refs.has(n.ref));
+      check(["고현동","수양동"].includes(n.area)&&Number.isFinite(n.lat)&&Number.isFinite(n.lng)&&g.contains(n.lat,n.lng));
+      check(["school","medical","public","park","toilet","transport"].includes(n.category));
+      ids.add(n.id);refs.add(n.ref);
+      return {...n,address:"거제시 "+n.area,osm:true,verificationStatus:"not_reviewed",
+        point:n.ref.startsWith("way/")?"OSM 구역 대표점 · 출입구 미확인":"OSM 위치 · 출입 연결 미확인",
+        source:"https://www.openstreetmap.org/"+n.ref,referenceDate:geo.date,checked:geo.checked};
+    });
+  }
+  return {validate,regional,ring};
 })();
 if (typeof module!=="undefined") module.exports=BFMPublic;

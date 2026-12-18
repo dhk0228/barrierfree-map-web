@@ -591,3 +591,19 @@ body:has(#map:is(.pick-zone,.pick-route):focus) #map-status {visibility:hidden}
   .field-map .search-heading .filter-wrap .filter-select {padding-inline:4px}
   .field-map .search-heading :is(.filter-wrap,.header-tools .button.glass) {font-size:12px}
 }
+
+/* Retain the same translucent faces and geometry, skip only expensive sampling in motion. */
+@media (prefers-reduced-transparency:no-preference) and (prefers-reduced-motion:no-preference) and (forced-colors:none) and (prefers-contrast:no-preference) {
+  html.bfm-panning .field-map:not(.high-contrast) [data-glass-layer]::after,
+  html.bfm-panning .field-map:not(.high-contrast) .tabs[data-lens]::before,
+  html.bfm-panning .field-map:not(.high-contrast) [data-lens]:not([data-glass-layer]),
+  html.bfm-panning .field-map:not(.high-contrast) .bfm-marker .drop,
+  html.bfm-panning .field-map:not(.high-contrast) .walk-point {backdrop-filter:none!important}
+}
+#walk-mode summary {cursor:pointer;padding:8px 0;font-weight:700}
+#walk-mode label {display:block;margin:4px 0}
+#walk-mode fieldset {margin:8px 0;border:1px solid var(--border);border-radius:var(--radius)}
+#walk-mode input,#walk-mode select {max-width:100%}
+#profile input[type=checkbox] {width:auto}
+#public-route:has(#walk-results:not([hidden])) > #walk-mode {display:none}
+#field-diff {font-size:14px;margin-bottom:8px}

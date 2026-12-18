@@ -30,7 +30,7 @@ window.LocalSurvey = (() => {
       return [];
     }
   }
-  function detail(root, n, close, view, edit, remove, endpoint) {
+  function detail(root, n, close, view, edit, remove, endpoint, field) {
     root.innerHTML = '<div class="selection-top"><h2 id="selection-title" tabindex="-1"></h2>' +
       '<button id="selection-close" class="button button-secondary">목록으로</button></div>' +
       '<h3 class="access-unknown">접근성 미확인</h3>' +
@@ -67,11 +67,16 @@ window.LocalSurvey = (() => {
         row("구간 확인일",n.checked);
         return;
       }
-      row(n.stop ? "정류소" : "주소", n.address);
+      row(n.osm?"행정동":n.stop ? "정류소" : "주소", n.address);
+      row("위치 근거", "공개자료");
+      const ports=field?.vertices.filter(v=>v.place===n.id)||[];
+      if(!ports.length) row(n.category==="transport"?"승하차 방향·연결":"출입 연결","미확인");
+      for(const v of ports) row(v.role==="gate"?"출입구":v.role==="alight"?"하차":"승차",
+        [v.direction,BFMField.status(v),v.observed,v.evidence].filter(Boolean).join(" · "));
       row("위치", n.point);
       if (n.nearby) row("주변 학교", n.nearby);
       const source = row("자료 출처", "");
-      label(source,"a",n.stop ? "국토교통부" : "한국교육시설안전원").href = n.source;
+      label(source,"a",n.osm?"OpenStreetMap":n.stop ? "국토교통부" : "한국교육시설안전원").href = n.source;
       if (n.registry) label(source,"a"," · 거제 BIS").href = n.registry;
       row("자료 번호", n.ref);
       row("자료 기준일", n.referenceDate);
@@ -81,7 +86,7 @@ window.LocalSurvey = (() => {
   function stats(root, nodes, polygons) {
     const count = nodes.filter(n=>!n.local).length;
     root.replaceChildren();
-    for (const [value, name] of [[count,"공공자료 장소"],[count,"접근성 미확인"],[0,"현장 검증 완료"],[nodes.length-count,"내 임시 핀"],[polygons.length,"위험 구역"],[nodes.filter(n=>n.edgeId).length,"우회 장애물"]]) {
+    for (const [value, name] of [[count,"공개자료 장소"],[count,"접근성 미확인"],[0,"현장 검증 완료"],[nodes.length-count,"내 임시 핀"],[polygons.length,"위험 구역"],[nodes.filter(n=>n.edgeId).length,"우회 장애물"]]) {
       const tile = label(root,"div","");
       tile.className = "stat-tile";
       label(tile,"strong",value);
@@ -97,6 +102,7 @@ window.LocalSurvey = (() => {
     $("global-search").setAttribute("aria-label","장소 이름 · 주소 · 정류소 번호");
     const filter = $("filter-category");
     filter.add(new Option("학교","school"),1);
+    for(const [key,title] of [["public","공공시설"],["park","공원"],["medical","의료·약국"]]) filter.add(new Option(title,key));
     fields.category.add(new Option("선택하세요",""));
     for (const option of Array.from(filter.options).slice(1)) fields.category.add(option.cloneNode(true));
     $("tab-data").querySelector("p").textContent = "공공자료의 위치 정보와 현장 조사를 구분합니다.";

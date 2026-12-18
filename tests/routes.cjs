@@ -34,10 +34,17 @@ for(const [from,to,distance] of pairs) {
 }
 const original=plan(graph,data,"1311","45002");
 assert.equal(original.roadMeters,245);
+assert.deepEqual(Object.values(original.lengths).map(n=>n.toFixed(1)),["0.0","0.0","214.5","245.3"]);
 assert.deepEqual(original.gaps,[4,72]);
 const block={...p,edgeId:original.route.path.find(e=>e.kind==="path").id};
 const detour=plan(graph,{...data,nodes:[...data.nodes,block]},"1311","45002");
 assert.equal(detour.route.meters,668);
+const pending={category:"kerb",name:"미지정"};
+for(const assigned of [block,p]) {
+  const mixed=plan(graph,{...data,nodes:[...data.nodes,assigned,pending]},"1311","45002");
+  assert.equal(mixed.pending,1);
+  assert.equal(mixed.route.meters,assigned===block?668:460);
+}
 assert(!detour.route.path.some(e=>e.id===block.edgeId));
 assert.equal(plan(graph,data,"1311","45002").route.meters,460);
 const segment=original.route.path[0];
@@ -45,10 +52,23 @@ assert.match(plan(graph,{...data,nodes:[...data.nodes,{...block,edgeId:segment.i
 assert.equal(plan(graph,data,"1311","1331").route.path.length,1);
 let total=0;
 for(const x of data.nodes) for(const y of data.nodes) if(x.id<y.id) {
-  assert(plan(graph,data,String(x.id),String(y.id)).roadMeters>0);
+  const trip=plan(graph,data,String(x.id),String(y.id));
+  assert(trip.roadMeters>0);
+  assert.equal(Math.round(Object.values(trip.lengths).reduce((a,b)=>a+b,0)),trip.route.meters);
+  for(const [kind,length] of Object.entries(trip.lengths))
+    assert.equal(length,trip.route.path.filter(e=>e.kind===kind).reduce((s,e)=>s+e.length,0));
   total++;
 }
 assert.equal(total,190);
+// Crossing band boundaries and checking nearby segments must match a full scan.
+const full={...graph,candidates:()=>[...graph.edges.values()]};
+for(const n of data.nodes) {
+  const from=String(n.id),to=from==="1311"?"45002":"1311";
+  assert.deepEqual(plan(graph,data,from,to),plan(full,data,from,to));
+}
+const longEdge=network({bbox:[128,34,129,35],points:{a:[34.88,128.64],b:[34.9,128.64]},
+  segments:[["way","a","b","sidewalk"]]});
+assert.equal(longEdge.nearby({lat:34.891,lng:128.64001}).length,1);
 console.log(total,"place pairs; boundary offsets, split edges, 460 → 668 → 460 m OK");
 
 const hazard={name:"구역 검사",paths:[[128.64455,34.89104],[128.64457,34.89104],
