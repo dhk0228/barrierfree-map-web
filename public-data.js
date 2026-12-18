@@ -67,7 +67,7 @@ const BFMPublic = (() => {
           n.registry==="https://bis.geoje.go.kr/main/busServiceInfo.do?action=busStopSearchBusStop" && clean(n.nearby));
       }
       if ("accessNode" in n || "accessEvidence" in n) {
-        check(g.adj.has(n.accessNode) && clean(n.accessEvidence),"출입 연결 근거 오류");
+        check(g.adj.has(n.accessNode) && clean(n.accessEvidence),"연결 근거 오류");
         check(g.meters([n.lat,n.lng],g.points[n.accessNode])<=(n.stop?15:200));
       }
     }
@@ -91,7 +91,7 @@ const BFMPublic = (() => {
       check(["school","medical","public","park","toilet","transport"].includes(n.category));
       ids.add(n.id);refs.add(n.ref);
       return {...n,address:"거제시 "+n.area,osm:true,verificationStatus:"not_reviewed",
-        point:n.ref.startsWith("way/")?"OSM 구역 대표점 · 출입구 미확인":"OSM 위치 · 출입 연결 미확인",
+        point:n.ref.startsWith("way/")?"OSM 구역 대표점":"OSM 위치",
         source:"https://www.openstreetmap.org/"+n.ref,referenceDate:geo.date,checked:geo.checked};
     });
   }

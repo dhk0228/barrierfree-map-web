@@ -107,9 +107,11 @@ document.addEventListener("DOMContentLoaded", () => {
   const map = L.map("map", {
     zoomControl: true,
     zoomSnap: dataSource.isSites ? 1 : 0.25,
+    inertia: !reducedMotion.matches,
     fadeAnimation: !reducedMotion.matches,
     zoomAnimation: !reducedMotion.matches,
   }).setView(defaultCenter, 16);
+  reducedMotion.addEventListener?.("change",()=>{map.options.inertia=!reducedMotion.matches;});
   map.zoomControl.setPosition("topright");
   L.control.scale({ position: "bottomright", imperial: false, maxWidth: 78 }).addTo(map);
   map.zoomControl.getContainer().querySelector(".leaflet-control-zoom-in").setAttribute("aria-label", "지도 확대");
@@ -1315,12 +1317,15 @@ document.addEventListener("DOMContentLoaded", () => {
     sheet.dataset.size = size;
     // A persistent clip-path creates a backdrop root and blocks the map.
     // Clip only during the reveal, then restore the unfiltered parent.
+    const liveClip=reveal?.playState==="running"?getComputedStyle(sheet).clipPath:null;
     reveal?.cancel();
     if (before && sheet.hasAttribute("data-glass-layer")) {
       const clips = ["inset(6px 6px calc(100% - 50px) calc(100% - 66px) round 24px)",
                      "inset(-26px round var(--radius-surface))"];
-      reveal = sheet.animate({ clipPath:open ? clips : clips.reverse() }, {
-        duration:open ? 290 : 280, delay:open ? 70 : 0, fill:"backwards",
+      if(!open) clips.reverse();
+      if(liveClip && liveClip!=="none") clips[0]=liveClip;
+      reveal = sheet.animate({ clipPath:clips }, {
+        duration:240, delay:0, fill:"backwards",
         easing:getComputedStyle(sheet).getPropertyValue("--ease-standard").trim()
       });
     }

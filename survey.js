@@ -62,18 +62,14 @@ window.LocalSurvey = (() => {
       row("조사 상태",n.progress);
       row("메모",n.note || "없음");
     } else {
-      if (n.accessNode) row("연결 근거",n.accessEvidence);
+
       if (BFMRun.isBlock(n.category)) {
         row("구간 확인일",n.checked);
         return;
       }
       row(n.osm?"행정동":n.stop ? "정류소" : "주소", n.address);
       row("위치 근거", "공개자료");
-      const ports=field?.vertices.filter(v=>v.place===n.id)||[];
-      if(!ports.length) row(n.category==="transport"?"승하차 방향·연결":"출입 연결","미확인");
-      for(const v of ports) row(v.role==="gate"?"출입구":v.role==="alight"?"하차":"승차",
-        [v.direction,BFMField.status(v),v.observed,v.evidence].filter(Boolean).join(" · "));
-      row("위치", n.point);
+      row("위치", n.category==="school" ? "학교 대표점" : n.point);
       if (n.nearby) row("주변 학교", n.nearby);
       const source = row("자료 출처", "");
       label(source,"a",n.osm?"OpenStreetMap":n.stop ? "국토교통부" : "한국교육시설안전원").href = n.source;

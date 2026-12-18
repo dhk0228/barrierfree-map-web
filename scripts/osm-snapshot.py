@@ -97,7 +97,27 @@ if wide:
         lng=sum(nodes[str(i)]["lon"] for i in ids[:-1])/(len(ids)-1)
         perimeters["way/"+str(way_id)]=min(shared,key=lambda i:
             ((points[i][0]-lat)*111195)**2+((points[i][1]-lng)*91200)**2)
-json.dump(dict(source=url, license="ODbL 1.0 © OpenStreetMap contributors",
+# Side information never changes topology, weights or allowed().
+def evidence(elements):
+    result = {"node": {}, "way": {}}
+    for obj in elements:
+        kind = obj["type"]
+        if kind not in result:
+            continue
+        tags = obj.get("tags", {})
+        selected = {k: v for k, v in tags.items() if k in (
+            "sidewalk", "sidewalk:left", "sidewalk:right", "sidewalk:both",
+            "crossing", "crossing:signals", "crossing:markings")}
+        if tags.get("highway") == "crossing":
+            selected["highway"] = "crossing"
+        if tags.get("footway") in ("sidewalk", "crossing"):
+            selected["footway"] = tags["footway"]
+        if selected:
+            result[kind][str(obj["id"])] = selected
+    return result
+
+
+json.dump(dict(evidence=evidence(elements), source=url, license="ODbL 1.0 © OpenStreetMap contributors",
                retrieved=date.fromisoformat(sys.argv[1]).isoformat(), bbox=bbox,
                sourceSHA256=json.loads(raw)["sha"] if wide else hashlib.sha256(raw).hexdigest(), points=points,
                segments=segments,

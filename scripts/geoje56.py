@@ -15,7 +15,7 @@ def save(path,obj):
 def read(path):
     return json.loads(path.read_text(encoding="utf8"))
 def tags(o):
-    return {k:v for k,v in o.tags if k in "highway barrier waterway name name:ko amenity public_transport leisure office access foot motorroad sidewalk area tunnel construction indoor ford oneway:foot access:conditional foot:conditional foot:forward foot:backward crossing footway sac_scale service wheelchair layer bridge".split()}
+    return {k:v for k,v in o.tags if k in "highway barrier waterway name name:ko amenity public_transport leisure office access foot motorroad sidewalk sidewalk:left sidewalk:right sidewalk:both crossing:signals crossing:markings area tunnel construction indoor ford oneway:foot access:conditional foot:conditional foot:forward foot:backward crossing footway sac_scale service wheelchair layer bridge".split()}
 def contains(x,y):
     return box[0]<=x<=box[2] and box[1]<=y<=box[3]
 def extract():

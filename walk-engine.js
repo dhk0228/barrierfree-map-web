@@ -36,13 +36,13 @@ const BFMRun = (() => {
 
   const meters = (a,b) => Math.hypot((a[0]-b[0])*111195,(a[1]-b[1])*91200);
   const isBlock = category => ["stairs","kerb","obstacle"].includes(category);
-  function network({points,segments,bbox,barriers=[],landmarks=[],perimeters={}}) {
+  function network({evidence={},points,segments,bbox,barriers=[],landmarks=[],perimeters={}}) {
     const edges = new Map(), adj = new Map();
     for (const [way,a,b,kind] of segments) {
       const id = [way,...[a,b].sort()].join("-");
       const length = meters(points[a],points[b]);
       if (!length || edges.has(id)) throw Error("보행 구간 중복 또는 좌표 오류");
-      const edge = {id,a,b,kind,length};
+      const edge = {id,a,b,kind,length,way,tags:evidence.way?.[way]};
       edges.set(id,edge);
       for (const v of [a,b]) {
         if (!adj.has(v)) adj.set(v,[]);
@@ -65,7 +65,7 @@ const BFMRun = (() => {
     const nearby = p => Array.from(candidates(p),e=>({
       ...e, gap:projection(points[e.a],points[e.b],p).gap
     })).filter(e=>e.gap<=12).sort((a,b)=>a.gap-b.gap);
-    return {barriers,landmarks,perimeters,points,edges,adj,contains,candidates,nearby,meters,touches};
+    return {evidence,barriers,landmarks,perimeters,points,edges,adj,contains,candidates,nearby,meters,touches};
   }
 
   function search(g,start,end,blocked) {
@@ -152,6 +152,21 @@ const BFMRun = (() => {
     }
     return {ids,gaps,points,adj};
   }
+  // Points have no length. A side tag does not put a footway on the centreline.
+  function coverage(g,path) {
+    let unknown=0, classified=0, annotated=0;
+    const crossings=new Map();
+    for(const e of path){
+      if(e.kind==="sidewalk"||e.kind==="crossing") classified+=e.length;
+      else if(Object.keys(e.tags||{}).some(k=>k.startsWith("sidewalk")||k.startsWith("crossing"))) annotated+=e.length;
+      else unknown+=e.length;
+      for(const id of [e.a,e.b]){
+        const t=g.evidence.node?.[id];
+        if(t&&(t.highway==="crossing"||Object.keys(t).some(k=>k.startsWith("crossing")))) crossings.set(id,t);
+      }
+    }
+    return {unknown,classified,annotated,crossings};
+  }
   function plan(g,data,start,end) {
     const query=endpoints(g,data,[start,end]);
     if (query.error) return query;
@@ -181,8 +196,8 @@ const BFMRun = (() => {
     const lengths={sidewalk:0,crossing:0,path:0,road:0};
     for(const edge of route.path) lengths[edge.kind]+=edge.length;
     const pending=data.nodes.filter(n=>isBlock(n.category)&&!n.edgeId).length;
-    return {base,route,avoided,gaps,lengths,roadMeters:Math.round(lengths.road),pending};
+    return {coverage:coverage(g,route.path),base,route,avoided,gaps,lengths,roadMeters:Math.round(lengths.road),pending};
   }
-  return {network,plan,meters,touches,isBlock};
+  return {coverage,network,plan,meters,touches,isBlock};
 })();
 if (typeof module!=="undefined") module.exports=BFMRun;

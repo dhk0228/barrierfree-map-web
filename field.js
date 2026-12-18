@@ -28,6 +28,12 @@ const BFMField=(()=>{
         check(place && (place.category==="transport"?["board","alight"].includes(v.role)&&text(v.direction):v.role==="gate"));
         proof(v);
       }
+      // A road endpoint is a surveyed association, never projected from a pin.
+      if(v.roadPlace!=null){
+        check(v.place==null && places.some(n=>n.id===v.roadPlace&&!n.local));
+        check(["start","end","both"].includes(v.use));
+        proof(v);
+      }
       points.set(v.id,v);
     }
     for(const e of data.edges){
@@ -59,16 +65,16 @@ const BFMField=(()=>{
     try{network=validate(data.field,data.nodes,graph)}catch{return fail("현장 자료 형식 또는 연결 참조 오류")}
     const {vertices,edges,closures}=network;
     const lookup=new Map(vertices.map(v=>[v.id,v]));
-    const ports=(key,source)=>vertices.filter(v=>v.place!=null&&String(v.place)===key&&
-      (v.role==="gate"||v.role===(source?"alight":"board")));
-    const start=ports(from,true),end=ports(to,false);
+    const ports=(key,use)=>vertices.filter(v=>v.roadPlace!=null&&String(v.roadPlace)===key&&
+      (v.use==="both"||v.use===use));
+    const start=ports(from,"start"),end=ports(to,"end");
     if(from===to) return fail("같은 장소");
-    if(!start.length||!end.length) return fail("출입구 또는 정류소 승하차 방향·연결 미확인");
+    if(!edges.some(e=>e.kind!=="link")) return fail("현장 조사 구간 미등록");
+    if(!start.length||!end.length) return fail("해당 방향의 인근 도로점 미확인");
+    if(start.length!==1||end.length!==1) return fail("인근 도로점을 하나로 특정할 수 없습니다");
+    const [a]=start,[b]=end;
+    for(const v of [a,b]) if(status(v,day)!=="현장 확인") return fail("도로점 "+status(v,day));
     if(!profileOK(p)) return fail("폭·턱·경사·포장 조건을 모두 입력하세요");
-    const pick=(ports,id)=>id?ports.find(v=>v.id===id):ports.length===1?ports[0]:null;
-    const a=pick(start,p.startPort),b=pick(end,p.endPort);
-    if(!a||!b) return fail("실제 출입구와 승하차 방향을 선택하세요");
-    for(const v of [a,b]) if(status(v,day)!=="현장 확인") return fail("출입 연결 "+status(v,day));
     const obstacles=data.nodes.filter(n=>["stairs","kerb","obstacle"].includes(n.category));
     if(obstacles.some(n=>!n.edgeId||!graph.edges.has(n.edgeId))) return fail("장애물 구간 미확인");
     const denied=new Set(obstacles.map(n=>n.edgeId)),reasons=new Set(),adj=new Map();
@@ -92,7 +98,7 @@ const BFMField=(()=>{
     }
     for(const e of edges){
       const u=lookup.get(e.from),v=lookup.get(e.to);
-      if((u.place!=null&&u!==a)||(v.place!=null&&v!==b)) continue;
+      if(e.kind==="link"||u.place!=null||v.place!=null) continue;
       const reason=reject(e,u,v);
       if(reason){reasons.add(reason);continue}
       if(!adj.has(u.id)) adj.set(u.id,[]);

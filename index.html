@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light" />
-    <title>배리어 프리 맵 v5.6 · 고현동·수양동 보행 지도</title>
+    <title>배리어 프리 맵 v5.7 · 고현동·수양동 보행 지도</title>
     <link rel="icon" href="./assets/icons/pin.svg" />
     <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" />
     <link rel="stylesheet" href="tokens.css" />
@@ -93,7 +93,7 @@
                   <button id="pick-start" class="button button-secondary">지도에서 출발</button>
                   <button id="pick-end" class="button button-secondary">지도에서 도착</button>
                 </div>
-                <p class="route-note">고현동·수양동의 인근 도로까지 안내합니다. 출입구와 보도, 횡단 가능 여부는 미확인입니다.</p>
+                <p class="route-note">두 핀 인근의 도로점 사이를 계산합니다.</p>
                 <details id="walk-mode" class="route-note">
                   <summary id="mode-label">경로 조건 · 도로 참고</summary>
                   <label>모드<select id="route-mode" class="input-field"><option value="reference">도로 참고</option><option value="strict">현장 확인만 · 엄격</option></select></label>
@@ -109,9 +109,6 @@
                       <label><input type="checkbox" value="concrete">콘크리트</label>
                       <label><input type="checkbox" value="paving_stones">보도블록</label>
                     </fieldset>
-                    <label>출발 연결<select class="input-field" id="startPort" aria-describedby="port-status"></select></label>
-                    <label>목적 연결<select class="input-field" id="endPort" aria-describedby="port-status"></select></label>
-                    <p id="port-status" role="status"></p>
                   </div>
                 </details>
                 <button class="button button-primary" id="walk-compare" aria-describedby="walk-status" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="5" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M7.5 5h9a3.5 3.5 0 0 1 0 7h-9a3.5 3.5 0 0 0 0 7h9"/></svg><span id="calculate-label">경로 계산</span></button>
@@ -119,18 +116,18 @@
                 <section id="walk-results" tabindex="-1" hidden aria-labelledby="walk-heading">
                   <p id="walk-pair-label"></p>
                   <h3 id="walk-heading"></h3>
-                  <div class="walk-length"><strong id="walk-distance"></strong><span id="walk-diff"></span></div>
+                  <div class="walk-length"><span id="walk-kind"></span><strong id="walk-distance"></strong><span id="walk-diff"></span></div>
                   <p id="walk-road"></p>
-                  <p id="walk-gap"></p>
-                  <p class="field-status">출입·보도·횡단 미확인<br>확인된 경로 없음 · 통행 보장 없음</p>
                   <p id="walk-reasons"></p>
                   <p id="walk-pending"></p>
                   <details id="walk-details">
-                    <summary>구간과 직선 간격 상세</summary>
+                    <summary>구간별 근거와 직선 간격</summary>
                     <p id="walk-blocks"></p>
                     <p id="walk-segments"></p>
                     <p id="walk-lengths"></p>
                     <p id="walk-offset"></p>
+                    <p>두 핀 인근 도로점 사이의 자료로, 실제 통행을 보장하지 않습니다.</p>
+                    <details id="walk-sources"><summary>구간별 자료 보기</summary><ol></ol></details>
                   </details>
                   <div id="field-options" hidden><p id="field-diff"></p>
                     <div class="button-row"><button class="button button-secondary" id="field-short">짧은 경로</button>
@@ -341,7 +338,7 @@
         </section>
       </div>
 
-      <p id="route-line-label" hidden>접근성 미확인</p>
+      <p id="route-line-label" hidden></p>
       <div id="map" aria-label="배리어 프리 지도"></div>
       <output id="map-cursor" hidden></output>
       <div id="map-actions" class="map-actions glass" role="group" aria-label="지도 도구">
@@ -428,7 +425,7 @@
             class="input-field"
             maxlength="500"
             rows="3"
-            placeholder="예: 현장 방문으로 출입구 경사로 확인"
+            placeholder="예: 보도 경사 측정"
           ></textarea
           ><label class="field-label" for="node-image">현장 사진 URL</label
           ><input

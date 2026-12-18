@@ -12,26 +12,37 @@ const BFMGuide = {
 
     const mode=$("route-mode"),profile=$("profile");
     const strict=()=>mode.value==="strict";
-    const portTitle=v=>(v.role==="gate"?"출입구":v.role==="board"?"승차":"하차")+" · "+(v.direction||v.id)+" · "+BFMField.status(v);
-    function updatePorts(){
-      const data=getData().field;
-      if(!data) return;
-      for(const [i,field] of fields.entries()){
-        const select=$(i?"endPort":"startPort"),previous=select.value;
-        const ports=data.vertices.filter(v=>v.place!=null&&String(v.place)===field.value&&
-          (v.role==="gate"||v.role===(i?"board":"alight")));
-        select.replaceChildren();
-        if(ports.length!==1) select.add(new Option(ports.length?"실제 지점 선택":"현장 연결 없음",""));
-        for(const v of ports) select.add(new Option(portTitle(v),v.id));
-        if(ports.some(v=>v.id===previous)) select.value=previous;
-        select.disabled=!ports.length;
+    function describe(tags={}){
+      const keys={sidewalk:"보도","sidewalk:left":"왼쪽 보도","sidewalk:right":"오른쪽 보도","sidewalk:both":"양쪽 보도",
+        crossing:"횡단","crossing:signals":"횡단 신호","crossing:markings":"횡단 표시",highway:"지점",footway:"보행선"};
+      const values={marked:"표시 있음",unmarked:"표시 없음",traffic_signals:"신호",uncontrolled:"비신호",
+        yes:"있음",no:"없음",separate:"별도 선",both:"양측",left:"왼쪽",right:"오른쪽",sidewalk:"보도",crossing:"횡단"};
+      return Object.entries(tags).map(([k,v])=>(keys[k]||k)+" "+(values[v]||v)).join(" · ");
+    }
+    function sources(route,coverage){
+      const list=$("walk-sources").querySelector("ol");
+      list.replaceChildren();
+      const seen=new Set();
+      const kinds={road:"도로 중심선",path:"기타 보행로",crossing:"횡단",sidewalk:"보도",bridge:"교량",ramp:"경사로"};
+      for(const e of route.path){
+        const item=document.createElement("li");
+        const bits=[kinds[e.kind],e.length.toFixed(1)+" m"];
+        if(coverage){
+          bits.push("OSM way "+e.way,describe(e.tags)||"보도·횡단 태그 미기록");
+          for(const id of [e.a,e.b]) if(coverage.crossings.has(id)&&!seen.has(id)){
+            seen.add(id);
+            bits.push("OSM node "+id+" · "+describe(coverage.crossings.get(id)));
+          }
+        }else{
+          bits.push(e.evidence,e.observed,"폭 "+e.width+" cm","턱 "+e.curb+" cm","종단 "+e.slope+"%","횡단경사 "+e.crossSlope+"%",e.surface);
+          if(e.kind==="crossing") bits.push("양쪽 턱 "+e.nearCurb+" / "+e.farCurb+" cm");
+        }
+        item.textContent=bits.join(" · ");
+        list.append(item);
       }
-      $("port-status").textContent=[$("startPort"),$("endPort")].some(el=>el.disabled)?
-        "실제 출입구 또는 승하차 방향이 등록되지 않아 해당 연결을 선택할 수 없습니다.":"";
     }
     function preferences(){
-      const p={surfaces:[...profile.querySelectorAll("input:checked")].map(el=>el.value),
-        startPort:$("startPort").value,endPort:$("endPort").value};
+      const p={surfaces:[...profile.querySelectorAll("input:checked")].map(el=>el.value)};
       for(const input of profile.querySelectorAll('input[type="number"]')) p[input.id]=input.valueAsNumber;
       return p;
     }
@@ -97,7 +108,6 @@ const BFMGuide = {
     function refresh() {
       if (!getData().graph) return;
       for(const field of fields) options(field,field.value);
-      updatePorts();
       if (active) calculate(false);
       else clear();
     }
@@ -105,7 +115,6 @@ const BFMGuide = {
       resetRoute();
       const field=kind==="start"?start:end;
       field.value=String(p.id);
-      updatePorts();
       (start.value&&end.value?$("walk-compare"):start.value?end:start).focus();
     }
     function setPoint(kind,lat,lng,label) {
@@ -117,7 +126,6 @@ const BFMGuide = {
         if (![...f.options].some(o=>o.value===key)) f.add(new Option(label+" · "+lat.toFixed(5)+", "+lng.toFixed(5),key));
       }
       field.value=key;
-      updatePorts();
       L.circleMarker([lat,lng],{radius:7,color:"#fff",fillColor:"#195339",fillOpacity:1,interactive:false}).addTo(overlay);
       field.focus();
     }
@@ -155,7 +163,6 @@ const BFMGuide = {
         status.textContent="개인 장애물 정보를 읽지 못해 계산을 중단했습니다.";
         return;
       }
-      updatePorts();
       const plan=strict()?BFMField.plan(graph,getData(),start.value,end.value,preferences()):
         BFMRun.plan(graph,{nodes:nodes.concat(BFMField.restrictions(getData().field)),polygons},start.value,end.value);
       if (plan.error) {
@@ -169,21 +176,22 @@ const BFMGuide = {
       const {base,avoided=[],gaps,roadMeters,lengths,pending}=plan;
       setRoutePins(fields.map(f=>f.value));
       $("field-options").hidden=!plan.gentle;
-      $("walk-gap").hidden=strict();
+      $("walk-kind").textContent=strict()?"현장 확인":"도로 참고 경로";
+      sources(route,plan.coverage);
       $("walk-lengths").hidden=strict();
       $("walk-pending").textContent=$("walk-blocks").textContent=$("walk-reasons").textContent=$("walk-diff").textContent="";
-      const warning=results.querySelector(".field-status");
+
       if(strict()){
         const chosen=route===plan.gentle?"덜 가파른 경로":"짧은 경로";
         const desc=(plan.gentle?chosen:"현장 확인 조건 충족")+" · 최대 종단경사 "+route.peak+"%";
-        $("walk-heading").textContent=names[1]+" · "+portTitle(plan.end);
-        $("walk-pair-label").textContent="출발  "+names[0]+" · "+portTitle(plan.start);
+        $("walk-heading").textContent=names[1]+" 인근 도로까지";
+        $("walk-pair-label").textContent="출발  "+names[0];
         $("walk-distance").textContent=route.meters+" m";
         $("walk-road").textContent=desc;
-        warning.textContent="기록된 진행 방향과 입력 조건 기준 · 안전 및 통행 보장 없음";
+
         $("walk-segments").textContent=route.path.length+"개 확인 구간 · "+route.path.map(e=>e.evidence+" ("+e.observed+")").join(" / ");
         $("walk-offset").textContent=[plan.start,plan.end].map(v=>v.evidence+" · "+v.observed).join("\n");
-        badge.textContent=names.join(" → ")+"\n"+route.meters+" m · 현장 기록 기준 · 통행 보장 없음";
+        badge.textContent=names.join(" → ")+"\n"+route.meters+" m · 현장 기록 기준";
         if(plan.gentle){
           const extra=plan.gentle.meters-plan.shortest.meters;
           $("field-diff").textContent=(extra?extra+" m 더 이동":"표시 거리 동일")+" · 최대 경사 "+plan.shortest.peak+"% → "+plan.gentle.peak+"%";
@@ -191,20 +199,17 @@ const BFMGuide = {
           $("field-gentle").disabled=route===plan.gentle;
         }
       } else {
-        warning.replaceChildren("출입·보도·횡단 미확인",document.createElement("br"),"확인된 경로 없음 · 통행 보장 없음");
         const offsets=gaps.map((gap,i)=>{
           const point=(i?route.points.at(-1):route.points[0]).map(v=>v.toFixed(5)).join(", ");
-          return (i?"인근 도로 끝점":"도로 시작점")+" ("+point+")"+(gap==null?"":" · 핀까지 직선 "+gap+" m");
+          return (i?"인근 도로 끝점":"도로 시작점")+" ("+point+")"+(!gap?"":" · 핀까지 직선 "+gap+" m");
         });
         $("walk-offset").textContent=offsets.join("\n")+"\n직선 간격은 경로 거리에서 제외합니다.";
-        $("walk-road").textContent="일반도로 중심선 약 "+roadMeters+" m 포함";
-
-        const destination=nodes.find(n=>String(n.id)===end.value);
+        const {unknown,annotated,crossings}=plan.coverage;
+        const missing=unknown>0?"보도·횡단 정보가 없는 구간 "+(unknown<1?"1 m 미만":Math.round(unknown)+" m"):"전 구간에 보도·횡단 관련 태그 있음";
+        $("walk-road").textContent=(roadMeters?"일반도로 중심선 약 "+roadMeters+" m 포함\n":"")+missing;
         $("walk-heading").textContent=names[1]+" 인근 도로까지";
-        $("walk-gap").textContent=(gaps[1]==null?"":(destination?.category==="school"?"학교":"목적지")+" 핀까지 직선 "+gaps[1]+" m · ")+"출입 연결 미확인";
-        $("walk-pair-label").textContent="출발  "+names[0]+(fields.some(f=>f.selectedOptions[0].text.endsWith(" · 방향 미확인"))?" · 정류소 방향 미확인":"");
-        const road=route.path.some(e=>e.kind==="road");
-        badge.textContent=names.join(" → ")+"\n"+route.meters+" m · 도로 참고 · 출입·보도·횡단 미확인";
+        $("walk-pair-label").textContent="출발  "+names[0];
+        badge.textContent=names.join(" → ")+"\n"+route.meters+" m · 도로 참고";
         $("walk-distance").textContent=route.meters+" m";
         $("walk-diff").textContent=route.meters>base.meters?"기본 "+base.meters+" m · +"+(route.meters-base.meters)+" m":"";
         const assigned=polygons.length || nodes.some(n=>BFMRun.isBlock(n.category)&&n.edgeId);
@@ -215,7 +220,11 @@ const BFMGuide = {
         const parts=[["보도","sidewalk"],["횡단","crossing"],["기타 보행로","path"],["일반도로","road"]];
         $("walk-lengths").textContent=parts.map(([name,key])=>name+" "+lengths[key].toFixed(1)+" m").join(" · ")+
           " (OSM 분류 기준 · 현장 실측 아님 · 반올림으로 합계 차이 가능)";
-        $("walk-segments").textContent=route.path.length+"개 구간 · "+(road?"연두 점선은 도로 중심선 · 보도와 횡단 여부 미확인":"현장 확인 전");
+        $("walk-segments").textContent=route.path.length+"개 구간 · OSM 2026-12-17 · 조사 기록 없음. 턱·폭·경사와 실제 통행 제한은 미확인입니다. "+
+          (lengths.road?"연두 점선은 일반도로 중심선입니다. ":"")+
+          (annotated?"선 분류 외 속성 기록 "+annotated.toFixed(1)+" m. ":"")+
+          (crossings.size?"횡단 표식 "+crossings.size+"곳은 거리에 더하지 않습니다. ":"")+
+          "표식은 보도 연결이나 횡단 가능 여부를 뜻하지 않습니다. 계단과 명시된 보행 금지 구간은 제외합니다.";
       }
       map.getContainer().classList.add("show-walk");
       badge.hidden=results.hidden=false;
@@ -236,7 +245,7 @@ const BFMGuide = {
       $("walk-fit").onclick=()=>{fitVisible(bounds,false);placeLabels();};
       for (const [i,p] of [route.points[0],route.points.at(-1)].entries()) {
         L.circleMarker(p,{radius:4,color:"#155346",weight:2,fillColor:"#fff",fillOpacity:1,interactive:false,pane:"walkPoints"}).addTo(overlay);
-        const icon=L.divIcon({className:i?"walk-point walk-end":"walk-point",html:strict()?(i?"확인 연결 끝":"확인 연결 시작"):(i?"인근 도로 끝점":"도로 시작점"),iconSize:[88,25],iconAnchor:[44,i?-5:30]});
+        const icon=L.divIcon({className:i?"walk-point walk-end":"walk-point",html:i?"인근 도로 끝점":"도로 시작점",iconSize:[88,25],iconAnchor:[44,i?-5:30]});
         labels.push(L.marker(p,{icon,pane:"walkPoints",keyboard:false,interactive:false}).addTo(overlay));
       }
       map.on("zoomend moveend",placeLabels);
@@ -254,18 +263,16 @@ const BFMGuide = {
       profile.hidden=!strict();
       $("mode-label").textContent="경로 조건 · "+(strict()?"현장 확인만":"도로 참고");
       $("calculate-label").textContent=strict()?"확인 경로 계산":"경로 계산";
-      updatePorts();
-      status.textContent=strict()?"현장 근거와 입력 조건이 필요합니다. 자동으로 도로 참고로 전환하지 않습니다.":"도로 참고 선택 · 출입 연결 미확인";
+      status.textContent=strict()?"현장 근거와 입력 조건이 필요합니다. 자동으로 도로 참고로 전환하지 않습니다.":"";
     };
     profile.oninput=resetRoute;
     $("field-short").onclick=()=>calculate(true,"shortest");
     $("field-gentle").onclick=()=>calculate(true,"gentle");
-    start.onchange=end.onchange=()=>{resetRoute();updatePorts();};
+    start.onchange=end.onchange=()=>{resetRoute();};
     $("walk-reverse").onclick=$("walk-swap").onclick=()=>{
       const recalculate=!results.hidden;
       resetRoute();
       [start.value,end.value]=[end.value,start.value];
-      updatePorts();
       if(recalculate) calculate();
     };
     $("walk-near").onclick=()=>{
@@ -278,7 +285,6 @@ const BFMGuide = {
     $("walk-reset").onclick=()=>{
       resetRoute();
       start.value=end.value="";
-      updatePorts();
       for(const field of fields) for(const o of [...field.options]) if(o.value.startsWith("pin:")) o.remove();
       start.focus();
       status.textContent="경로를 초기화했습니다.";
