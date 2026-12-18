@@ -36,7 +36,7 @@ window.LocalSurvey = (() => {
       '<h3 class="access-unknown">접근성 미확인</h3>' +
       '<p>경사로 · 계단 · 화장실 · 휠체어 접근 · 위험 여부 모두 미확인</p><dl class="field-record"></dl>' +
       '<button class="button button-secondary" id="selection-view">지도에서 보기</button>';
-    $("selection-title").textContent = n.name + (n.stop ? " · 정류소 " + n.stop : "");
+    $("selection-title").textContent = n.name + (n.stop ? " · 정류소 " + n.stop + " · 방향 미확인" : "");
     $("selection-close").onclick = close;
     $("selection-view").onclick = view;
     const row = (k,v) => {

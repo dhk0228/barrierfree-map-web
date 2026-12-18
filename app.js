@@ -101,7 +101,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let survey;
   if (catalog) category.kerb = ["높은 턱", "#ac4527", "🧱"];
   if (catalog) category.school = ["학교", "#456431", "🏫"];
-  const titleOf = node => node.stop ? node.name + " · 정류소 " + node.stop : node.name;
+  const titleOf = node => node.stop ? node.name + " · 정류소 " + node.stop + " · 방향 미확인" : node.name;
   const defaultCenter = dataSource.isSites ? [34.8916, 128.6433] : [34.8910419, 128.6415761];
   const map = L.map("map", {
     zoomControl: true,
@@ -144,6 +144,13 @@ document.addEventListener("DOMContentLoaded", () => {
     overlayObserver.observe(element);
   }
   state.markerLayer.addTo(map);
+  const endpointLayer=L.featureGroup().addTo(map);
+  let routeIds=[];
+  function setRoutePins(ids) {
+    if (!ids.length && !routeIds.length) return;
+    routeIds=ids.map(Number);
+    renderPins();
+  }
   state.polygonLayer.addTo(map);
   const text = (value) => {
     const element = document.createElement("span");
@@ -169,10 +176,12 @@ document.addEventListener("DOMContentLoaded", () => {
       ? new Intl.DateTimeFormat("ko-KR", { dateStyle: "medium", timeZone: "UTC" }).format(date)
       : "";
   };
+  const normalizeSearch=value=>value.toLocaleLowerCase("ko-KR").replace(/\s+/gu,"");
   const visiblePlaces = () => state.nodes.filter(node =>
     (state.filter === "all" || node.category === state.filter) &&
-    (catalog ? [node.name, node.address, node.ref, node.nearby?.match(/\((.+?)\)/)?.[1]].join(" ") : dataSource.isSites ? node.name : "거제시 수월동 " + node.name).toLocaleLowerCase("ko-KR").includes(state.query),
-  );
+    normalizeSearch(catalog ? [node.name,node.stop,node.address,node.ref,node.nearby?.match(/\((.+?)\)/)?.[1]].join(" ") :
+      dataSource.isSites ? node.name : "거제시 수월동 " + node.name).includes(state.query)
+  ).sort((a,b)=>Number(b.stop===state.query)-Number(a.stop===state.query));
   const api = BFMApi.request;
   const toast = (message, isError = false) => {
     els.toast.textContent = message;
@@ -186,7 +195,7 @@ document.addEventListener("DOMContentLoaded", () => {
     els.map_status.textContent = message;
     els.map_status.hidden = !message;
   };
-  const walking = dataSource.isSites ? null : BFMGuide.create({ map, fitVisible, getData: () => state });
+  const walking = dataSource.isSites ? null : BFMGuide.create({ map, fitVisible, setRoutePins, getData: () => state });
   // One focusable button travels between two layout slots. CSS transitions
   // reverse from the current frame, including when the user changes direction.
   const explorer = document.querySelector(".explorer");
@@ -218,14 +227,15 @@ document.addEventListener("DOMContentLoaded", () => {
     const narrow = mobile.matches;
     const expanded = els.sidebar.dataset.size === "open";
     const left = narrow ? 50 : expanded ? panel.right - frame.left + 50 : 48;
-    const top = actions.bottom - frame.top + 44;
-    const right = narrow ? 50 : 72;
+    const compact=narrow && expanded && frame.height<=600 && frame.width>=620 && mapElement.classList.contains("show-walk");
+    const top = (compact?searchPanel.getBoundingClientRect().bottom:actions.bottom) - frame.top + 44;
+    const right = compact ? 160 : narrow ? 50 : 72;
     const routing=mapElement.classList.contains("show-walk");
-    const bottom = narrow && expanded ? frame.bottom - els.sidebar.offsetTop + (routing?58:38)
+    const bottom = narrow && expanded ? frame.bottom - els.sidebar.offsetTop + (compact?24:routing?58:38)
       : routing && !expanded ? $("route-line-label").offsetHeight+80 : 42;
     // Keep the fitting rectangle usable when the viewport is short or enlarged.
     const scaleX = Math.min(1, Math.max(0, frame.width - 56) / (left + right));
-    const scaleY = Math.min(1, Math.max(0, frame.height - 56) / (top + bottom));
+    const scaleY = Math.min(1, Math.max(0, frame.height - (compact?24:56)) / (top + bottom));
     return {
       paddingTopLeft: [left * scaleX, top * scaleY],
       paddingBottomRight: [right * scaleX, bottom * scaleY],
@@ -331,7 +341,7 @@ document.addEventListener("DOMContentLoaded", () => {
     for (const [id, marker] of state.markers) {
       const selected = id === state.selectedId;
       marker.getElement()?.classList.toggle("selected-marker", selected);
-      marker.setZIndexOffset(selected ? 1000 : 0);
+      marker.setZIndexOffset(routeIds.includes(id) ? 2000 : selected ? 1000 : 0);
     }
     for (const row of els.coord_list.querySelectorAll("[data-focus]")) {
       const selected = Number(row.dataset.focus) === state.selectedId;
@@ -406,7 +416,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (restore) {
       const row = els.coord_list.querySelector('[data-focus="' + id + '"]');
       const target = origin?.isConnected && origin.getClientRects().length ? origin
-        : row || $("result-heading");
+        : state.markers.get(id)?.getElement() || row || $("result-heading");
       target.focus();
     }
   }
@@ -431,12 +441,18 @@ document.addEventListener("DOMContentLoaded", () => {
     iconAnchor: [22, 44],
   });
 
-  function renderMap() {
+  function renderPins() {
+    const focused=document.activeElement?.dataset.placeId;
     state.markerLayer.clearLayers();
+    endpointLayer.clearLayers();
     state.markers.clear();
-    for (const node of visiblePlaces()) {
+    const ordinary=visiblePlaces().filter(n=>!routeIds.includes(n.id));
+    const endpoints=state.nodes.filter(n=>routeIds.includes(n.id));
+    for (const node of [...ordinary,...endpoints]) {
+      const role=routeIds.indexOf(node.id);
+      const title=(role<0?"":role===0?"출발 장소 · ":"목적 장소 · ")+titleOf(node);
       const marker = L.marker([node.lat, node.lng], {
-        icon: markerIcon(node), title: titleOf(node), alt: titleOf(node),
+        icon: markerIcon(node), title, alt: title,
         bubblingMouseEvents: true, autoPanOnFocus: false,
       });
       marker.on("click", (event) => {
@@ -445,17 +461,18 @@ document.addEventListener("DOMContentLoaded", () => {
         selectPlace(node, marker.getElement());
       });
       state.markers.set(node.id, marker);
-      state.markerLayer.addLayer(marker);
+      (role<0?state.markerLayer:endpointLayer).addLayer(marker);
       const pin = marker.getElement();
       if (pin) {
         pin.dataset.placeId = String(node.id);
+        pin.classList.toggle("route-pin",role>=0);
         pin.addEventListener("keydown", (event) => {
           if (state.drawing || event.repeat || !["Enter", " "].includes(event.key)) return;
           event.preventDefault();
           event.stopPropagation();
           selectPlace(node, pin);
         });
-        pin.setAttribute("aria-label", titleOf(node) + " · " + (category[node.category]?.[0] || "기타") + " · 상세 보기");
+        pin.setAttribute("aria-label", title + " · " + (category[node.category]?.[0] || "기타") + " · 상세 보기");
         pin.addEventListener("focus", () => {
           if (pin.matches(":focus-visible")) map.panInside(marker.getLatLng(), {
             ...viewPadding(),
@@ -465,6 +482,10 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
     syncSelection();
+    if(focused) (state.markers.get(Number(focused))?.getElement() || mapElement).focus({preventScroll:true});
+  }
+  function renderMap() {
+    renderPins();
     state.polygonLayer.clearLayers();
     state.polygons.filter((polygon) => polygon.id !== state.editingPolygonId).forEach((polygon) =>
       state.polygonLayer.addLayer(
@@ -490,7 +511,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const name = text(node.name);
       if (catalog) return '<article class="item-card"><button type="button" class="place-body" data-focus="' +
         node.id + '" aria-controls="selected-place"><strong>' + name + '</strong><span class="place-meta">' +
-        text(node.nearby || node.address || "구간 지정") + '</span><span class="status-pill facility-type">' + (node.local ? '내 임시 기록' : node.stop ? '정류소 ' + node.stop : category[node.category][0]) +
+        text((node.stop?"방향 미확인 · ":"")+(node.nearby || node.address || "구간 지정")) + '</span><span class="status-pill facility-type">' + (node.local ? '내 임시 기록' : node.stop ? '정류소 ' + node.stop : category[node.category][0]) +
         '</span></button></article>';
       const date = formatDate(node.verifiedAt);
       return '<article class="item-card">' +
@@ -774,7 +795,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function updateSearch(value) {
-    state.query = value.trim().toLocaleLowerCase("ko-KR");
+    state.query = normalizeSearch(value);
     closeSelection();
     activate("tab-list");
     renderMap();

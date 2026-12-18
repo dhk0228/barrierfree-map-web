@@ -1,6 +1,6 @@
 /* Route geometry stops at the OSM network. Pin offsets are never drawn. */
 const BFMGuide = {
-  create({map,fitVisible,getData}) {
+  create({map,fitVisible,setRoutePins,getData}) {
     const $=id=>document.getElementById(id);
     const start=$("walk-start"), end=$("walk-end"), status=$("walk-status");
     const results=$("walk-results"), panel=$("tab-route"), badge=$("route-line-label");
@@ -10,11 +10,33 @@ const BFMGuide = {
     let cancelFit, active=false, picking=null;
     $("public-route").hidden=false;
 
+    const labels=[];
+    function placeLabels() {
+      const frame=map.getContainer().getBoundingClientRect();
+      const occupied=[...document.querySelectorAll(".route-pin,#search-panel,#sidebar[data-size=open],#map-actions,.leaflet-control-zoom,#route-line-label:not([hidden])")]
+        .map(el=>el.getBoundingClientRect());
+      for(const marker of labels) {
+        const el=marker.getElement();
+        if(!el) continue;
+        const p=map.latLngToContainerPoint(marker.getLatLng());
+        const x=frame.left+p.x, y=frame.top+p.y;
+        const choices=[[-44,9],[-44,-76],[12,-12],[-100,-12],[12,12],[-100,12],[12,-55],[-100,-55],[-120,-18],[32,-18],[-120,-34],[32,-34]];
+        const [dx,dy]=choices.find(([a,b])=>x+a>=frame.left && x+a+88<=frame.right &&
+          y+b>=frame.top && y+b+25<=frame.bottom && occupied.every(r=>
+            x+a+90<r.left || x+a>r.right+2 || y+b+27<r.top || y+b>r.bottom+2)) || choices[0];
+        el.style.marginLeft=dx+"px";
+        el.style.marginTop=dy+"px";
+        occupied.push({left:x+dx,right:x+dx+88,top:y+dy,bottom:y+dy+25});
+      }
+    }
     function clear() {
       cancelFit?.();
       cancelFit=null;
       overlay.clearLayers();
-      map.getContainer().querySelectorAll(".route-pin").forEach(pin=>pin.classList.remove("route-pin"));
+      setRoutePins([]);
+      $("walk-details").open=false;
+      map.off("zoomend moveend",placeLabels);
+      labels.length=0;
       map.getContainer().classList.remove("show-walk");
       badge.hidden=results.hidden=true;
       status.textContent="";
@@ -39,7 +61,7 @@ const BFMGuide = {
     function options(field,value) {
       const {nodes,graph}=getData();
       field.replaceChildren(new Option("장소 선택",""));
-      for(const p of nodes) field.add(new Option(p.name+(p.stop?" · "+p.stop:""),String(p.id)));
+      for(const p of nodes) field.add(new Option(p.name+(p.stop?" · "+p.stop+" · 방향 미확인":""),String(p.id)));
       for(const p of graph.landmarks) field.add(new Option(p.name,p.id));
       for(const item of fields.flatMap(f=>[...f.options]).filter(o=>o.value.startsWith("pin:"))) {
         if (![...field.options].some(o=>o.value===item.value)) field.add(new Option(item.text,item.value));
@@ -119,21 +141,26 @@ const BFMGuide = {
       });
       $("walk-offset").textContent=offsets.join("\n")+"\n직선 간격은 경로 거리에서 제외합니다.";
       $("walk-road").textContent="일반도로 중심선 약 "+roadMeters+" m 포함";
-      for(const field of fields) getData().markers.get(Number(field.value))?.getElement()?.classList.add("route-pin");
+      setRoutePins(fields.map(f=>f.value));
+      const names=fields.map(f=>f.selectedOptions[0].text.replace(/ · 방향 미확인$/,""));
+      const destination=nodes.find(n=>String(n.id)===end.value);
+      $("walk-heading").textContent=names[1]+" 인근 도로까지";
+      $("walk-gap").textContent=(gaps[1]==null?"":(destination?.category==="school"?"학교":"목적지")+" 핀까지 직선 "+gaps[1]+" m · ")+"출입 연결 미확인";
+      $("walk-pair-label").textContent="출발  "+names[0]+(fields.some(f=>f.selectedOptions[0].text.endsWith(" · 방향 미확인"))?" · 정류소 방향 미확인":"");
       const road=route.path.some(e=>e.kind==="road");
-      badge.textContent=fields.map(f=>f.selectedOptions[0].text).join(" → ")+"\n"+route.meters+" m · 도로 참고 · 출입·보도·횡단 미확인";
-      $("walk-pair-label").textContent=start.selectedOptions[0].text+" → "+end.selectedOptions[0].text;
+      badge.textContent=names.join(" → ")+"\n"+route.meters+" m · 도로 참고 · 출입·보도·횡단 미확인";
       $("walk-distance").textContent=route.meters+" m";
-      $("walk-diff").textContent="기본 "+base.meters+" m · +"+(route.meters-base.meters)+" m";
+      $("walk-diff").textContent=route.meters>base.meters?"기본 "+base.meters+" m · +"+(route.meters-base.meters)+" m":"";
       const blocks=nodes.filter(p=>BFMRun.isBlock(p.category));
       const pending=blocks.filter(p=>!p.edgeId).length;
       let reason="등록 장애물·위험 구역 없음";
       if(pending) reason="구간 미지정으로 우회 판단 불가";
       if(polygons.length || blocks.length>pending) reason="등록 장애물·위험 구역으로 인한 우회 불필요";
       if(avoided.length) reason="우회 · "+avoided.join(", ")+" (회색 점선은 기존 경로)";
-      $("walk-reasons").textContent=reason;
-      $("walk-segments").textContent=route.path.length+"개 구간 · "+(road?"연두 점선은 도로 중심선 · 보도와 횡단 여부 미확인":"현장 확인 전")+
-        (pending?" · 구간 미지정 장애물 "+pending+"개 미반영":"");
+      $("walk-reasons").textContent=avoided.length?reason:"";
+      $("walk-blocks").textContent=avoided.length?"":reason;
+      $("walk-pending").textContent=pending?"구간 미지정 장애물 "+pending+"개 미반영":"";
+      $("walk-segments").textContent=route.path.length+"개 구간 · "+(road?"연두 점선은 도로 중심선 · 보도와 횡단 여부 미확인":"현장 확인 전");
       map.getContainer().classList.add("show-walk");
       badge.hidden=results.hidden=false;
       if(avoided.length) L.polyline(base.points,{color:"#545967",weight:5,opacity:.75,dashArray:"3 6",interactive:false}).addTo(overlay);
@@ -142,13 +169,20 @@ const BFMGuide = {
       route.path.forEach((e,i)=>{
         L.polyline(route.points.slice(i,i+2),{color:"#bcf562",weight:3,dashArray:e.kind==="road"?"6 7":null,interactive:false}).addTo(overlay);
       });
-      $("walk-fit").onclick=()=>fitVisible(line.getBounds(),false);
+      const bounds=line.getBounds();
+      for(const f of fields) {
+        const pin=getData().markers.get(Number(f.value));
+        if(pin) bounds.extend(pin.getLatLng());
+      }
+      $("walk-fit").onclick=()=>{fitVisible(bounds,false);placeLabels();};
       for (const [i,p] of [route.points[0],route.points.at(-1)].entries()) {
         L.circleMarker(p,{radius:4,color:"#155346",weight:2,fillColor:"#fff",fillOpacity:1,interactive:false,pane:"walkPoints"}).addTo(overlay);
         const icon=L.divIcon({className:i?"walk-point walk-end":"walk-point",html:i?"인근 도로 끝점":"도로 시작점",iconSize:[88,25],iconAnchor:[44,i?-5:30]});
-        L.marker(p,{icon,pane:"walkPoints",keyboard:false,interactive:false}).addTo(overlay);
+        labels.push(L.marker(p,{icon,pane:"walkPoints",keyboard:false,interactive:false}).addTo(overlay));
       }
-      cancelFit=fitVisible(line.getBounds(),false);
+      map.on("zoomend moveend",placeLabels);
+      cancelFit=fitVisible(bounds,false);
+      placeLabels();
       if (focus) {
         results.focus({preventScroll:true});
         panel.scrollTop=0;
@@ -157,9 +191,11 @@ const BFMGuide = {
       }
     }
     start.onchange=end.onchange=resetRoute;
-    $("walk-swap").onclick=()=>{
+    $("walk-reverse").onclick=$("walk-swap").onclick=()=>{
+      const recalculate=!results.hidden;
       resetRoute();
       [start.value,end.value]=[end.value,start.value];
+      if(recalculate) calculate();
     };
     $("walk-near").onclick=()=>{
       resetRoute();
