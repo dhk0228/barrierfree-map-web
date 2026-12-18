@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light" />
-    <title>배리어 프리 맵 v5.2 · 수월·양정·중곡 보행 지도</title>
+    <title>배리어 프리 맵 v5.3 · 수월·양정·중곡 보행 지도</title>
     <link rel="icon" href="./assets/icons/pin.svg" />
     <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" />
     <link rel="stylesheet" href="tokens.css" />
@@ -17,7 +17,7 @@
         <header id="search-panel" class="search-panel">
           <form id="place-search" class="search-row glass" role="search" aria-label="등록 장소 검색">
             <div class="brand"><h1 aria-label="거제 수월·양정·중곡 배리어 프리 맵">BFM</h1><span id="preview-label" hidden>컴에듀웹프로젝트</span></div>
-            <input id="global-search" class="input-field" type="search" name="place" aria-label="등록 장소 이름" placeholder="지역 검색" autocomplete="off" />
+            <input id="global-search" class="input-field" type="search" name="place" aria-label="등록 장소 이름" placeholder="등록 장소 검색" autocomplete="off" />
             <button id="btn-global-search" class="button button-primary" type="submit" aria-label="검색">
               <img src="assets/icons/search.svg" alt="" />
             </button>
@@ -97,9 +97,11 @@
                 <button class="button button-primary" id="walk-compare" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="5" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M7.5 5h9a3.5 3.5 0 0 1 0 7h-9a3.5 3.5 0 0 0 0 7h9"/></svg>우회 경로 찾기</button>
                 <p id="walk-status" role="status"></p>
                 <section id="walk-results" tabindex="-1" hidden aria-labelledby="walk-heading">
-                  <h3 id="walk-heading">접근성 미확인 · 휠체어 통행 보장 없음</h3>
+                  <h3 id="walk-heading">도로 참고 · 출입·보도·횡단 미확인</h3>
                   <p id="walk-pair-label"></p>
                   <div class="walk-length"><strong id="walk-distance"></strong><span id="walk-diff"></span></div>
+                  <p id="walk-road"></p>
+                  <p class="field-status">현장 확인 · 확인된 경로 없음<br>휠체어 통행 보장 없음</p>
                   <p id="walk-reasons"></p>
                   <p id="walk-segments"></p>
                   <p id="walk-offset"></p>
@@ -252,6 +254,7 @@
                 <p id="zone-help" role="status">이 브라우저에서만 적용됩니다.</p>
                 <div id="zone-actions" hidden>
                   <input class="input-field" id="zone-title" maxlength="60" placeholder="구역 이름" aria-label="구역 이름">
+                  <button id="zone-map" class="button">지도에서 꼭짓점 선택</button>
                   <button id="zone-undo" class="button">한 점 취소</button>
                   <button id="zone-cancel" class="button">취소</button>
                   <button id="zone-save" class="button button-primary">저장</button>
@@ -308,6 +311,7 @@
 
       <p id="route-line-label" hidden>접근성 미확인</p>
       <div id="map" aria-label="배리어 프리 지도"></div>
+      <output id="map-cursor" hidden></output>
       <div id="map-actions" class="map-actions glass" role="group" aria-label="지도 도구">
         <button id="btn-my-location" title="내 위치" class="button button-quiet" type="button" aria-label="내 위치">
           <img class="ui-icon" src="assets/icons/location.svg" alt="" /><span class="tool-label">내 위치</span>

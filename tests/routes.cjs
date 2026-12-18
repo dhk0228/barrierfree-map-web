@@ -33,6 +33,7 @@ for(const [from,to,distance] of pairs) {
   assert.equal(plan(graph,data,to,from).route.meters,distance);
 }
 const original=plan(graph,data,"1311","45002");
+assert.equal(original.roadMeters,245);
 assert.deepEqual(original.gaps,[4,72]);
 const block={...p,edgeId:original.route.path.find(e=>e.kind==="path").id};
 const detour=plan(graph,{...data,nodes:[...data.nodes,block]},"1311","45002");
@@ -44,9 +45,10 @@ assert.match(plan(graph,{...data,nodes:[...data.nodes,{...block,edgeId:segment.i
 assert.equal(plan(graph,data,"1311","1331").route.path.length,1);
 let total=0;
 for(const x of data.nodes) for(const y of data.nodes) if(x.id<y.id) {
-  assert(plan(graph,data,String(x.id),String(y.id)).route);
+  assert(plan(graph,data,String(x.id),String(y.id)).roadMeters>0);
   total++;
 }
+assert.equal(total,190);
 console.log(total,"place pairs; boundary offsets, split edges, 460 → 668 → 460 m OK");
 
 const hazard={name:"구역 검사",paths:[[128.64455,34.89104],[128.64457,34.89104],

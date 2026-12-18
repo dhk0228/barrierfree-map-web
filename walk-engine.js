@@ -165,7 +165,8 @@ const BFMRun = (() => {
     const route=search(query,a,b,blocked);
     if (!route) return {error:"등록 위험 구간을 피하는 경로 없음"};
     const avoided=[...new Set(base.path.flatMap(e=>blocked.get(e.id)||[]))];
-    return {base,route,avoided,gaps};
+    const roadMeters=Math.round(route.path.reduce((sum,e)=>sum+(e.kind==="road"?e.length:0),0));
+    return {base,route,avoided,gaps,roadMeters};
   }
   return {network,plan,meters,touches,isBlock};
 })();

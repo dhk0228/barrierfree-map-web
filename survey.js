@@ -320,7 +320,7 @@ window.LocalSurvey = (() => {
       layer.clearLayers();
       for (const p of points) L.circleMarker(p,{radius:5,color:"#b03c18",interactive:false}).addTo(layer);
       L.polygon(points,{color:"#b03c18",interactive:false}).addTo(layer);
-      hint.textContent="지도 클릭으로 꼭짓점 추가 · "+points.length+" / 250 · 이 브라우저에만 저장";
+      hint.textContent="클릭 또는 지도에서 방향키 이동 후 Enter · Tab 복귀 · Esc 취소 · "+points.length+" / 250 · 이 브라우저에만 저장";
       $("zone-save").disabled=points.length<3;
     }
     function cancel() {
@@ -341,15 +341,22 @@ window.LocalSurvey = (() => {
       draw();
       $("zone-title").focus();
     };
-    map.on("click",e=>{
+    $("zone-map").onclick=()=>map.getContainer().focus({preventScroll:true});
+    map.on("click centerpick",e=>{
       if (actions.hidden || points.length>=250) return;
       if (!graph().contains(e.latlng.lat,e.latlng.lng)) return toast("보행망 범위 밖입니다.",true);
       points.push(e.latlng);
       draw();
     });
     $("zone-undo").onclick=()=>{points.pop();draw();};
-    $("zone-cancel").onclick=cancel;
-    document.addEventListener("keydown",e=>{if(e.key==="Escape") cancel();});
+    function exitZone() {
+      cancel();
+      $("btn-sheet-toggle").getAttribute("aria-expanded")==="true" ? begin.focus() : $("btn-sheet-toggle").focus();
+    }
+    $("zone-cancel").onclick=exitZone;
+    document.addEventListener("keydown",e=>{
+      if(!actions.hidden && e.key==="Escape" && !document.querySelector("dialog[open],.modal-overlay:not([hidden]),.more-menu[open]")) exitZone();
+    });
     function store(list) {
       localStorage.setItem(zoneKey,JSON.stringify(list));
       cancel();

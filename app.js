@@ -217,10 +217,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const actions = mapActions.getBoundingClientRect();
     const narrow = mobile.matches;
     const expanded = els.sidebar.dataset.size === "open";
-    const left = narrow ? 32 : expanded ? panel.right - frame.left + 22 : 48;
+    const left = narrow ? 50 : expanded ? panel.right - frame.left + 50 : 48;
     const top = actions.bottom - frame.top + 44;
-    const right = narrow ? 32 : 72;
-    const bottom = narrow && expanded ? frame.bottom - els.sidebar.offsetTop + 38 : 42;
+    const right = narrow ? 50 : 72;
+    const routing=mapElement.classList.contains("show-walk");
+    const bottom = narrow && expanded ? frame.bottom - els.sidebar.offsetTop + (routing?58:38)
+      : routing && !expanded ? $("route-line-label").offsetHeight+80 : 42;
     // Keep the fitting rectangle usable when the viewport is short or enlarged.
     const scaleX = Math.min(1, Math.max(0, frame.width - 56) / (left + right));
     const scaleY = Math.min(1, Math.max(0, frame.height - 56) / (top + bottom));
@@ -228,6 +230,50 @@ document.addEventListener("DOMContentLoaded", () => {
       paddingTopLeft: [left * scaleX, top * scaleY],
       paddingBottomRight: [right * scaleX, bottom * scaleY],
     };
+  }
+
+  // Center the target in the visible map, excluding the sheet and tools.
+  if (catalog) {
+    const cursor=$("map-cursor");
+    const directions={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+    const selecting=()=>mapElement.matches(".pick-zone,.pick-route");
+    function target() {
+      cursor.hidden=document.activeElement!==mapElement || !selecting();
+      if (cursor.hidden) return;
+      const {paddingTopLeft:a,paddingBottomRight:b}=viewPadding();
+      const xy=map.getSize().add(a).subtract(b).divideBy(2).round();
+      if(mobile.matches && els.sidebar.dataset.size==="open") {
+        const top=searchPanel.getBoundingClientRect().bottom;
+        xy.y=Math.round((top+els.sidebar.offsetTop)/2);
+        if(xy.y<mapActions.getBoundingClientRect().bottom+12) xy.x=Math.round(map.getSize().x/4);
+      }
+      cursor.style.left=xy.x+"px";
+      cursor.style.top=xy.y+"px";
+      const p=map.containerPointToLatLng(xy);
+      cursor.textContent="방향키 이동 · Enter 선택 · Esc 취소 · "+p.lat.toFixed(5)+", "+p.lng.toFixed(5);
+      return p;
+    }
+    mapElement.setAttribute("aria-describedby","map-cursor");
+    mapElement.addEventListener("focus",target);
+    mapElement.addEventListener("blur",()=>cursor.hidden=true);
+    new MutationObserver(target).observe(mapElement,{attributes:true,attributeFilter:["class"]});
+    map.on("moveend resize",target);
+    new ResizeObserver(target).observe(els.sidebar);
+    mapElement.addEventListener("keydown",e=>{
+      if(e.target!==mapElement || !selecting() || e.altKey || e.ctrlKey || e.metaKey) return;
+      if(e.key==="Tab" && mapElement.classList.contains("pick-zone")) {
+        e.preventDefault();
+        setSheetSize("open");
+        $("zone-map").focus();
+        return;
+      }
+      if(e.key!=="Enter" && !Object.hasOwn(directions,e.key)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      map.stop();
+      if(e.key!=="Enter") map.panBy(directions[e.key].map(v=>v*(e.shiftKey?64:8)),{animate:false});
+      else if(!e.repeat) map.fire("centerpick",{latlng:target()});
+    });
   }
 
   // Leaflet ignores a new zoom while the previous one is animating.
@@ -1069,9 +1115,9 @@ document.addEventListener("DOMContentLoaded", () => {
   document.addEventListener('keydown',event=>{
     const modal=[els.node_modal,els.info_modal].find(item=>!item.hidden);
     if(event.key==='Escape') {
-      if(modal){if(modal===els.node_modal)closeNode();else hideModal(modal);}
+      if(modal){event.stopImmediatePropagation();if(modal===els.node_modal)closeNode();else hideModal(modal);}
       else if ($("delete-dialog").open) return;
-      else if (document.querySelector(".more-menu[open]")) closeMenus(true);
+      else if (document.querySelector(".more-menu[open]")) {event.stopImmediatePropagation();closeMenus(true);}
       else if (state.selectedId !== null && !$("tab-list").hidden &&
         els.sidebar.contains(document.activeElement)) {
         event.preventDefault();
@@ -1233,6 +1279,7 @@ document.addEventListener("DOMContentLoaded", () => {
   toggle.onclick = () => {
     survey?.cancel();
     setSheetSize(els.sidebar.dataset.size === "open" ? "closed" : "open");
+    if(mapElement.classList.contains("show-walk")) $("walk-fit").click();
   };
   setSheetSize(mobile.matches ? "closed" : "open");
   function refreshSlots() {
