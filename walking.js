@@ -1,5 +1,20 @@
 /* Route geometry stops at the OSM network. Pin offsets are never drawn. */
 const BFMGuide = {
+  // One subpath per uninterrupted style run. Share the boundary point only.
+  runs({path,points}) {
+    const strokes=[[],[]];
+    let previous,run;
+    for(const [i,edge] of path.entries()){
+      const style=Number(edge.kind==="road");
+      if(style!==previous){
+        run=[points[i]];
+        strokes[style].push(run);
+        previous=style;
+      }
+      run.push(points[i+1]);
+    }
+    return strokes;
+  },
   create({map,fitVisible,setRoutePins,getData}) {
     const $=id=>document.getElementById(id);
     const start=$("walk-start"), end=$("walk-end"), status=$("walk-status");
@@ -65,13 +80,19 @@ const BFMGuide = {
         occupied.push({left:x+dx,right:x+dx+88,top:y+dy,bottom:y+dy+25});
       }
     }
+    let saved,frame;
+    function scheduleLabels(){
+      if(!frame) frame=requestAnimationFrame(()=>{frame=0;placeLabels();});
+    }
     function clear() {
+      cancelAnimationFrame(frame);
+      frame=0;
       cancelFit?.();
       cancelFit=null;
       overlay.clearLayers();
       setRoutePins([]);
       $("walk-details").open=false;
-      map.off("zoomend moveend",placeLabels);
+      map.off("moveend",scheduleLabels);
       labels.length=0;
       map.getContainer().classList.remove("show-walk");
       badge.hidden=results.hidden=true;
@@ -89,6 +110,7 @@ const BFMGuide = {
       clear();
     }
     function resetRoute() {
+      saved=null;
       active=false;
       leave();
     }
@@ -106,6 +128,7 @@ const BFMGuide = {
       if (field.selectedIndex<0) { field.value=""; active=false; }
     }
     function refresh() {
+      saved=null;
       if (!getData().graph) return;
       for(const field of fields) options(field,field.value);
       if (active) calculate(false);
@@ -151,7 +174,29 @@ const BFMGuide = {
         if(ticket===request) setPoint("start",coords.latitude,coords.longitude,"내 위치");
       },()=>{if(ticket===request) status.textContent="위치를 확인할 수 없습니다. 지도에서 출발지를 선택하세요.";},{timeout:10000});
     };
+    // All data edits and reloads call refresh -> calculate or clear the selection.
+    // Reuse only an unchanged reference result on passive tab re-entry.
+    function resume(){
+      if(!active) return;
+      const {graph,nodes,polygons,field}=getData();
+      if(!saved || strict() || !$("local-warning").hidden || saved.day!==BFMField.today() ||
+         saved.start!==start.value || saved.end!==end.value || saved.graph!==graph ||
+         saved.nodes!==nodes || saved.polygons!==polygons || saved.field!==field) return calculate(false);
+      if(!results.hidden) return;
+      setRoutePins([start.value,end.value]);
+      map.getContainer().classList.add("show-walk");
+      badge.hidden=results.hidden=false;
+      for(const layer of saved.layers) overlay.addLayer(layer);
+      labels.push(...saved.labels);
+      showBounds(saved.bounds);
+    }
+    function showBounds(bounds){
+      map.on("moveend",scheduleLabels);
+      cancelFit=fitVisible(bounds,false);
+      scheduleLabels();
+    }
     function calculate(focus=true,choice="shortest") {
+      saved=null;
       const {graph,nodes,polygons}=getData();
       leave();
       if (!graph || !start.value || !end.value) {
@@ -178,7 +223,14 @@ const BFMGuide = {
       $("field-options").hidden=!plan.gentle;
       $("walk-kind").textContent=strict()?"현장 확인":"도로 참고 경로";
       $("walk-gap").hidden=strict()||!gaps.some(v=>v!=null);
-      sources(route,plan.coverage);
+      const evidence=$("walk-sources");
+      evidence.open=false;
+      evidence.querySelector("ol").replaceChildren();
+      evidence.ontoggle=()=>{
+        if(!evidence.open) return;
+        sources(route,plan.coverage);
+        evidence.ontoggle=null;
+      };
       $("walk-lengths").hidden=strict();
       $("walk-pending").textContent=$("walk-blocks").textContent=$("walk-reasons").textContent=$("walk-diff").textContent="";
 
@@ -234,26 +286,24 @@ const BFMGuide = {
       if(avoided.length) L.polyline(base.points,{color:"#545967",weight:5,opacity:.75,dashArray:"3 6",interactive:false}).addTo(overlay);
       L.polyline(route.points,{color:"#fff",weight:10,interactive:false}).addTo(overlay);
       const line=L.polyline(route.points,{color:"#155346",weight:6,interactive:false}).addTo(overlay);
-      // Preserve per-edge caps and dash restart with separate SVG subpaths.
-      const strokes=[[],[]];
-      route.path.forEach((edge,i)=>strokes[Number(edge.kind==="road")].push(route.points.slice(i,i+2)));
-      strokes.forEach((segments,dashed)=>{
-        if(segments.length) L.polyline(segments,{color:"#bcf562",weight:3,dashArray:dashed?"6 7":null,interactive:false}).addTo(overlay);
+      // Keep every original coordinate even when Leaflet simplifies the casing.
+      BFMGuide.runs(route).forEach((segments,dashed)=>{
+        if(segments.length) L.polyline(segments,{smoothFactor:0,color:"#bcf562",weight:3,dashArray:dashed?"6 7":null,interactive:false}).addTo(overlay);
       });
       const bounds=line.getBounds();
       for(const f of fields) {
         const pin=getData().markers.get(Number(f.value));
         if(pin) bounds.extend(pin.getLatLng());
       }
-      $("walk-fit").onclick=()=>{fitVisible(bounds,false);placeLabels();};
+      $("walk-fit").onclick=()=>{fitVisible(bounds,false);scheduleLabels();};
       for (const [i,p] of [route.points[0],route.points.at(-1)].entries()) {
         L.circleMarker(p,{radius:4,color:"#155346",weight:2,fillColor:"#fff",fillOpacity:1,interactive:false,pane:"walkPoints"}).addTo(overlay);
         const icon=L.divIcon({className:i?"walk-point walk-end":"walk-point",html:i?"인근 도로 끝점":"도로 시작점",iconSize:[88,25],iconAnchor:[44,i?-5:30]});
         labels.push(L.marker(p,{icon,pane:"walkPoints",keyboard:false,interactive:false}).addTo(overlay));
       }
-      map.on("zoomend moveend",placeLabels);
-      cancelFit=fitVisible(bounds,false);
-      placeLabels();
+      if(!strict()) saved={day:BFMField.today(),graph,nodes,polygons,field:getData().field,
+        start:start.value,end:end.value,layers:overlay.getLayers(),labels:labels.slice(),bounds};
+      showBounds(bounds);
       if (focus) {
         results.focus({preventScroll:true});
         panel.scrollTop=0;
@@ -302,6 +352,7 @@ const BFMGuide = {
         button.focus();
       }
     });
-    return {choose,refresh,leave,cancelPick:()=>{if(picking) resetRoute();},resume:()=>{if(active) calculate(false);}};
+    return {choose,refresh,leave,cancelPick:()=>{if(picking) resetRoute();},resume};
   }
 };
+if(typeof module!=="undefined") module.exports=BFMGuide;

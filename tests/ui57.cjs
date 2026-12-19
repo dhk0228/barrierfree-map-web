@@ -14,7 +14,7 @@ const server=spawn("python",["-B","-m","http.server","4619","--bind","127.0.0.1"
    const focus=async id=>assert.equal(await page.evaluate(()=>document.activeElement.id),id);
    await page.goto("http://127.0.0.1:4619/",{waitUntil:"domcontentloaded"});
    await page.waitForFunction(()=>document.querySelector("#walk-start").options.length>1);
-   assert.match(await page.title(),/v5\.8/);
+   assert.match(await page.title(),/v5\.9/);
    const search=async q=>{
      await el("global-search").fill(q);
      await el("global-search").press("Enter");
@@ -51,7 +51,7 @@ const server=spawn("python",["-B","-m","http.server","4619","--bind","127.0.0.1"
    const result=await el("walk-results").textContent();
    for(const t of ["460 m","245 m","4 m","72 m","보도·횡단 정보가 없는 구간 460 m","등록 장애물·위험 구역 없음"]) assert(result.includes(t),result);
    assert.doesNotMatch(result,/출입|확인된 경로 없음/);
-   assert.match(result,/OSM way/);
+   assert.equal(await page.locator("#walk-sources li").count(),0);
    assert.equal(await el("walk-kind").innerText(),"도로 참고 경로");
    const panel=await el("tab-route").boundingBox();
    const header=await el("search-panel").boundingBox();
@@ -71,6 +71,7 @@ const server=spawn("python",["-B","-m","http.server","4619","--bind","127.0.0.1"
    await clickSources();
    async function clickSources(){
      await page.click("#walk-sources summary");
+     await page.locator("#walk-sources li").first().waitFor({timeout:1500});
      assert.match(await el("walk-sources").innerText(),/OSM way/);
      await page.click("#walk-sources summary");
    }
@@ -148,6 +149,14 @@ const server=spawn("python",["-B","-m","http.server","4619","--bind","127.0.0.1"
      await click("nav-tab-route");await click("walk-near");
      assert.equal(await el("walk-distance").innerText(),"668 m");
      assert.match(await el("walk-diff").innerText(),/\+208 m/);
+     const layers=()=>page.locator(".leaflet-overlay-pane path").evaluateAll(paths=>
+       paths.map(p=>[p.getAttribute("stroke"),p.getAttribute("stroke-dasharray")]).filter(([c])=>["#545967","#fff","#155346","#bcf562"].includes(c)));
+     const before=await layers();
+     assert.deepEqual(before.map(([color])=>color),["#545967","#fff","#155346","#bcf562"]);
+     assert(before[0][1]&&before[3][1]);
+     await click("nav-tab-list");await click("nav-tab-route");
+     assert.deepEqual(await layers(),before);
+     assert.equal(await el("walk-distance").innerText(),"668 m");
      assert.match(await el("walk-reasons").innerText(),/구역 검사/);
      await el("walk-details").locator(":scope > summary").click();
      assert.match(await el("walk-lengths").innerText(),/일반도로 667.8 m/);

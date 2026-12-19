@@ -14,7 +14,7 @@ const server=!live&&require("node:child_process").spawn("python",["-B","-m","htt
      if(rows)await page.evaluate(items=>localStorage.setItem("bfm.local-surveys.v1",JSON.stringify(items)),rows);
      const response=await page.goto(live?"https://dhk0228.github.io/barrierfree-map-web/":"http://127.0.0.1:4678/",{waitUntil:"domcontentloaded"});
      assert.equal(response.status(),200);
-     assert.match(await page.title(),/v5\.8/);
+     assert.match(await page.title(),/v5\.9/);
      await page.waitForFunction(()=>document.querySelector("#walk-start").options.length>1);
      if(await page.getAttribute("#btn-sheet-toggle","aria-expanded")==="false")await page.click("#btn-sheet-toggle");
      await page.click("#nav-tab-route");

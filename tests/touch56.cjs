@@ -15,6 +15,18 @@ const server=require("node:child_process").spawn("python",["-B","-m","http.serve
  const touch=(type,x,y)=>cdp.send("Input.dispatchTouchEvent",{type,touchPoints:x==null?[]:[{x,y,id:1}]});
  const state=()=>page.evaluate(()=>[document.documentElement.classList.contains("bfm-panning"),getComputedStyle(document.getElementById("place-search"),"::after").backdropFilter]);
  const before=await state();
+ const zoom=async action=>{
+   await page.evaluate(()=>{
+     window.zoomTransitions=[];
+     const obs=new MutationObserver(()=>zoomTransitions.push(document.documentElement.classList.contains("bfm-panning")));
+     obs.observe(document.documentElement,{attributes:true,attributeFilter:["class"]});
+     window.stopObserver=()=>obs.disconnect();
+   });
+   await action();
+   await page.waitForFunction(()=>zoomTransitions.includes(true)&&!document.documentElement.classList.contains("bfm-panning"),null,{timeout:4000});
+   await page.evaluate(()=>stopObserver());
+   await restored();
+ };
  const start=async()=>{
    await touch("touchStart",125,380);
    for(let i=1;i<=6;i++) await touch("touchMove",125+12*i,380+4*i);
@@ -26,6 +38,25 @@ const server=require("node:child_process").spawn("python",["-B","-m","http.serve
    assert.deepEqual(await state(),before);
  };
  await start();await touch("touchEnd");await restored();
+ await page.mouse.move(127,357);
+ await zoom(()=>page.mouse.wheel(0,120));
+ await zoom(()=>page.mouse.wheel(0,-120));
+ await zoom(()=>page.locator(".leaflet-control-zoom-out").click());
+ await zoom(()=>page.locator(".leaflet-control-zoom-in").click());
+ await page.locator("#map").focus();
+ await page.keyboard.press("ArrowRight");
+ await page.waitForTimeout(450);
+ await restored();
+ await tap("btn-sheet-toggle");await page.waitForTimeout(500);
+ await tap("btn-sheet-toggle");await page.waitForTimeout(500);
+ await restored();
+ assert.equal(await page.locator(".route-pin").count(),2);
+ const strokes=await page.locator(".leaflet-overlay-pane path").evaluateAll(ns=>ns.map(n=>[n.getAttribute("stroke"),n.getAttribute("stroke-dasharray"),n.tabIndex]));
+ assert.deepEqual(strokes.map(a=>a[0]),["#fff","#155346","#bcf562","#bcf562"]);
+ assert(!strokes[2][1]&&strokes[3][1]);
+ assert(strokes.every(a=>a[2]<0));
+ assert.equal(await page.locator(".leaflet-overlay-pane canvas").count(),0);
+ console.log("Wheel, zoom buttons, keyboard, fold, SVG order and tab stops OK");
  await start();await touch("touchCancel");await restored();
  await start();await page.evaluate(()=>window.dispatchEvent(new Event("blur")));await restored();
  await touch("touchEnd");
