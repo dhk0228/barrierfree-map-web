@@ -666,3 +666,15 @@ body:has(#map:is(.pick-zone,.pick-route):focus) #map-status {visibility:hidden}
   .field-map #walk-results .walk-length {flex-direction:row;align-items:baseline}
   .field-map #walk-results #walk-road {grid-column:2;grid-row:1 / span 3;padding:.5rem}
 }
+
+#walk-results #walk-gap {white-space:pre-line;line-height:1.4;font-variant-numeric:tabular-nums}
+#walk-results #walk-blocks {font-size:.875rem;color:var(--muted)}
+#walk-results #walk-pending {color:var(--danger)}
+
+@media(max-width:360px) {
+  .field-map #walk-results #walk-road {padding:.375rem .625rem}
+  .field-map #walk-results .walk-length {padding:0}
+  #sidebar:has(#tab-route:not([hidden]) #walk-results:not([hidden])) {
+    max-height:min(54dvh,calc(100dvh - var(--map-search-bottom) - 204px));
+  }
+}

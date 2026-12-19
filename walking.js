@@ -177,6 +177,7 @@ const BFMGuide = {
       setRoutePins(fields.map(f=>f.value));
       $("field-options").hidden=!plan.gentle;
       $("walk-kind").textContent=strict()?"현장 확인":"도로 참고 경로";
+      $("walk-gap").hidden=strict()||!gaps.some(v=>v!=null);
       sources(route,plan.coverage);
       $("walk-lengths").hidden=strict();
       $("walk-pending").textContent=$("walk-blocks").textContent=$("walk-reasons").textContent=$("walk-diff").textContent="";
@@ -199,6 +200,8 @@ const BFMGuide = {
           $("field-gentle").disabled=route===plan.gentle;
         }
       } else {
+        $("walk-gap").textContent="핀과 도로점의 직선 간격 · 거리 제외\n"+
+          gaps.map((gap,i)=>gap==null?"":(i?"도착":"출발")+" "+gap+" m").filter(Boolean).join(" · ");
         const offsets=gaps.map((gap,i)=>{
           const point=(i?route.points.at(-1):route.points[0]).map(v=>v.toFixed(5)).join(", ");
           return (i?"인근 도로 끝점":"도로 시작점")+" ("+point+")"+(!gap?"":" · 핀까지 직선 "+gap+" m");
@@ -206,21 +209,21 @@ const BFMGuide = {
         $("walk-offset").textContent=offsets.join("\n")+"\n직선 간격은 경로 거리에서 제외합니다.";
         const {unknown,annotated,crossings}=plan.coverage;
         const missing=unknown>0?"보도·횡단 정보가 없는 구간 "+(unknown<1?"1 m 미만":Math.round(unknown)+" m"):"전 구간에 보도·횡단 관련 태그 있음";
-        $("walk-road").textContent=(roadMeters?"일반도로 중심선 약 "+roadMeters+" m 포함\n":"")+missing;
+        $("walk-road").textContent=(roadMeters?"일반도로 중심선 약 "+roadMeters+" m 포함\n":"")+"보도·횡단 미확인";
         $("walk-heading").textContent=names[1]+" 인근 도로까지";
         $("walk-pair-label").textContent="출발  "+names[0];
-        badge.textContent=names.join(" → ")+"\n"+route.meters+" m · 도로 참고";
+        badge.textContent=names.join(" → ")+"\n"+route.meters+" m · 도로 참고 · 보도·횡단 미확인";
         $("walk-distance").textContent=route.meters+" m";
         $("walk-diff").textContent=route.meters>base.meters?"기본 "+base.meters+" m · +"+(route.meters-base.meters)+" m":"";
         const assigned=polygons.length || nodes.some(n=>BFMRun.isBlock(n.category)&&n.edgeId);
         $("walk-reasons").textContent=avoided.length?"우회 · "+avoided.join(", ")+" (회색 점선은 기존 경로)":"";
-        $("walk-blocks").textContent=pending?"구간 미지정으로 우회 판단 불가":avoided.length?"":
+        $("walk-blocks").textContent=pending?"미지정 장애물 우회 판단 불가":avoided.length?"":
           assigned?"등록 장애물·위험 구역으로 인한 우회 불필요":"등록 장애물·위험 구역 없음";
         $("walk-pending").textContent=pending?"구간 미지정 장애물 "+pending+"개 미반영":"";
         const parts=[["보도","sidewalk"],["횡단","crossing"],["기타 보행로","path"],["일반도로","road"]];
         $("walk-lengths").textContent=parts.map(([name,key])=>name+" "+lengths[key].toFixed(1)+" m").join(" · ")+
           " (OSM 분류 기준 · 현장 실측 아님 · 반올림으로 합계 차이 가능)";
-        $("walk-segments").textContent=route.path.length+"개 구간 · OSM 2026-12-17 · 조사 기록 없음. 턱·폭·경사와 실제 통행 제한은 미확인입니다. "+
+        $("walk-segments").textContent=missing+" · "+route.path.length+"개 구간 · OSM 2026-12-17 · 조사 기록 없음. 턱·폭·경사와 실제 통행 제한은 미확인입니다. "+
           (lengths.road?"연두 점선은 일반도로 중심선입니다. ":"")+
           (annotated?"선 분류 외 속성 기록 "+annotated.toFixed(1)+" m. ":"")+
           (crossings.size?"횡단 표식 "+crossings.size+"곳은 거리에 더하지 않습니다. ":"")+

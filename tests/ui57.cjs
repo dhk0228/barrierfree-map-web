@@ -14,7 +14,7 @@ const server=spawn("python",["-B","-m","http.server","4619","--bind","127.0.0.1"
    const focus=async id=>assert.equal(await page.evaluate(()=>document.activeElement.id),id);
    await page.goto("http://127.0.0.1:4619/",{waitUntil:"domcontentloaded"});
    await page.waitForFunction(()=>document.querySelector("#walk-start").options.length>1);
-   assert.match(await page.title(),/v5\.7/);
+   assert.match(await page.title(),/v5\.8/);
    const search=async q=>{
      await el("global-search").fill(q);
      await el("global-search").press("Enter");
